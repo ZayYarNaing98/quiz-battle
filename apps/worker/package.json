@@ -1,0 +1,17 @@
+{
+  "name": "@quiz/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "types": "wrangler types",
+    "test": "vitest run",
+    "typecheck": "tsc -p . && tsc -p test",
+    "migrate:local": "wrangler d1 migrations apply quiz-battle --local",
+    "migrate:remote": "wrangler d1 migrations apply quiz-battle --remote"
+  },
+  "dependencies": {
+    "@quiz/engine": "*"
+  }
+}
