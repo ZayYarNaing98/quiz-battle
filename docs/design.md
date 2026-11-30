@@ -4,7 +4,7 @@
 
 Build a live multiplayer quiz. A host creates a quiz, opens a room and shows it on a big screen. Players join from their phones with a 6-digit PIN, answer each question against a countdown, and watch a live leaderboard between questions. The fastest correct answers score the most.
 
-The app runs at `quiz.zayarnaing.com` on Cloudflare’s Free plan. Each room is a Durable Object holding the game state and WebSocket connections, and saved quizzes live in D1. Terraform manages the D1 database, and Wrangler deploys the Worker.
+The app runs at `quiz.zayarnaing.com` on Cloudflare’s Free plan. Each room is a Durable Object holding the game state and WebSocket connections, and saved quizzes live in D1. Wrangler creates the D1 database and deploys the Worker.
 
 ## 2. Game flow
 
@@ -49,8 +49,7 @@ The room copies the quiz when the game starts, so editing a quiz never changes a
 quiz-battle/
 ├── packages/engine/   pure game state machine, scoring, validation, wire protocol
 ├── apps/worker/       Worker: static assets, quiz API, Room Durable Object
-├── apps/web/          React + Vite + Tailwind client (host and player screens)
-└── infra/             Terraform: D1 database
+└── apps/web/          React + Vite + Tailwind client (host and player screens)
 ```
 
 | Part | Responsibility |
@@ -66,12 +65,11 @@ Creating a room picks a random PIN and asks that PIN’s Durable Object to reser
 
 | Owner | Manages |
 | --- | --- |
-| Terraform (`infra/`) | The D1 database, protected from accidental deletion. |
-| Wrangler | The Worker, its custom domain, its rate limiting binding, Durable Object migrations and D1 schema migrations. `wrangler.jsonc` sets `workers_dev: false` so the custom domain is the only entry point. |
+| Wrangler | The D1 database (created once with `wrangler d1 create`), the Worker, its custom domain, its rate limiting binding, Durable Object migrations and D1 schema migrations. `wrangler.jsonc` sets `workers_dev: false` so the custom domain is the only entry point. |
 
 Rate limiting lives in the Worker rather than in a zone rule because Free plan rate limiting rules can match only the URL path, not the hostname. A zone rule on `/api/*` would also throttle the zone’s other apps, which use the same paths.
 
-[Durable Objects WebSocket hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) · [Cloudflare D1](https://developers.cloudflare.com/d1/) · [Cloudflare Terraform provider](https://registry.terraform.io/providers/cloudflare/cloudflare/latest/docs)
+[Durable Objects WebSocket hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) · [Cloudflare D1](https://developers.cloudflare.com/d1/)
 
 ## 6. Out of scope for version 1
 
@@ -83,6 +81,6 @@ Accounts, images in questions (would need R2), typed answers, team mode and mult
 2. **Room Durable Object.** Lobby, join and reconnect, questions with server timers, reveal, leaderboard and podium over WebSockets. Test a full game with several clients, a reconnect mid-question and a timer expiring with missing answers.
 3. **Quiz API and D1.** Create, read, update and delete quizzes with the edit key, enforcing the limits. Test that a wrong key cannot change a quiz.
 4. **Client.** Home, editor, host screens and player screens. Check the player view on a phone-sized screen and the host view on a projector-sized one.
-5. **Infrastructure and deploy.** Apply Terraform for D1, deploy with Wrangler to `quiz.zayarnaing.com`, and add a GitHub Actions workflow that tests every push and deploys on a `production-*` tag.
+5. **Infrastructure and deploy.** Create the D1 database with Wrangler, deploy with Wrangler to `quiz.zayarnaing.com`, and add a GitHub Actions workflow that tests every push and deploys on a `production-*` tag.
 
 The first version is complete when a host can create a quiz, run it on `quiz.zayarnaing.com` with players on several phones, and see the correct scores, leaderboard and podium, including a player who reconnects mid-game.

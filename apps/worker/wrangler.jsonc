@@ -21,8 +21,7 @@
     {
       "binding": "DB",
       "database_name": "quiz-battle",
-      // Replaced with the ID from `terraform output d1_database_id` before the first deploy.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "38cb0bc0-0000-4913-b432-8ee5c2ea47ac",
       "migrations_dir": "migrations"
     }
   ],

@@ -7,7 +7,6 @@ Design: [`docs/design.md`](docs/design.md)
 - `packages/engine`: pure game rules (states, scoring, streaks, ties, quiz validation), views and the wire protocol. Shared by the Worker and the client.
 - `apps/worker`: Cloudflare Worker. Serves the client and the quiz API, and routes each room PIN to its own `Room` Durable Object (hibernating WebSockets, SQLite state, alarms for question timers and room expiry). Saved quizzes are in D1.
 - `apps/web`: React + Vite + Tailwind client with host and player screens and the quiz editor.
-- `infra`: Terraform for the D1 database.
 
 ## Develop
 
@@ -49,21 +48,16 @@ The engine tests include simulated 100-player games. The Worker tests run inside
 ### 1. Create the D1 database (once)
 
 ```sh
-cd infra
-cp terraform.tfvars.example terraform.tfvars   # add your account ID
-export CLOUDFLARE_API_TOKEN=...                # needs Account → D1 → Edit
-terraform init
-terraform plan
-terraform apply
-terraform output d1_database_id
+cd apps/worker
+npx wrangler login
+npx wrangler d1 create quiz-battle   # prints the database_id
 ```
 
-Put the ID in `apps/worker/wrangler.jsonc` as `database_id`. Terraform state is kept locally in `infra/` (git-ignored). The database has `prevent_destroy`, so `terraform destroy` can't delete saved quizzes by accident. If the state is lost, re-import it with `terraform import cloudflare_d1_database.quizzes <account_id>/<database_id>`.
+Put the ID in `apps/worker/wrangler.jsonc` as `database_id`. The tables are created by the migrations in step 2.
 
 ### 2. Deploy the Worker
 
 ```sh
-npx wrangler login   # once
 npm run deploy       # builds the client, applies D1 migrations remotely, wrangler deploy
 ```
 
