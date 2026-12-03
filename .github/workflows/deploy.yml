@@ -29,8 +29,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      # Builds the web app first (the Worker tests serve its assets), then runs every package's tests.
       - run: npm test
+      - run: npm run build
 
   deploy:
     name: Deploy to Cloudflare
@@ -45,7 +45,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Builds the client, applies new D1 migrations, then `wrangler deploy`.
       - name: Deploy
         run: npm run deploy
         env:
