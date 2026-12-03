@@ -1,4 +1,6 @@
-import type { Question, Quiz } from './quiz';
+import { type Draft, fact, pick } from './drafts';
+import { LESSONS, type LessonQuiz } from './lessons';
+import type { Quiz } from './quiz';
 
 export interface Pack {
   id: string;
@@ -8,26 +10,11 @@ export interface Pack {
   lessons: (string | null)[];
 }
 
-/** The Vim packs follow the lessons of Vim TypeTutor (vim007). */
-export const PACK_GROUPS = ['Vim', 'Linux', 'More'] as const;
+export const PACK_GROUPS = ['Vim', 'Linux', 'More', 'Vim lessons'] as const;
 export type PackGroup = (typeof PACK_GROUPS)[number];
-
-interface Draft {
-  (position: number): Question;
-  lesson?: string;
-}
 
 /** Where the correct answer goes in each question of a pack, so nobody can guess a pattern. */
 const POSITIONS = [1, 3, 0, 2, 2, 0, 3, 1, 0, 2];
-
-/** Multiple choice, written with the correct answer first. */
-const pick =
-  (text: string, answer: string, ...wrong: string[]): Draft =>
-  (position) => ({ text, options: [...wrong.slice(0, position), answer, ...wrong.slice(position)], correct: position });
-
-const fact =
-  (text: string, isTrue: boolean): Draft =>
-  () => ({ text, options: ['True', 'False'], correct: isTrue ? 0 : 1 });
 
 /** Link a question to the Vim TypeTutor lesson that teaches it, by the lesson's slug. */
 const learn = (lesson: string, draft: Draft): Draft => Object.assign((position: number) => draft(position), { lesson });
@@ -39,7 +26,7 @@ const pack = (group: PackGroup, id: string, title: string, drafts: Draft[]): Pac
   lessons: drafts.map((draft) => draft.lesson ?? null),
 });
 
-export const PACKS: Pack[] = [
+const GENERAL_PACKS: Pack[] = [
   pack('Vim', 'vim-basics', 'Vim basics', [
     learn('survival', pick('Which key takes you from Insert mode back to Normal mode?', '`Esc`', '`Enter`', '`Tab`', '`F1`')),
     learn('survival', fact('Vim opens a file in Insert mode.', false)),
@@ -209,6 +196,16 @@ export const PACKS: Pack[] = [
     pick('What does CPU stand for?', 'Central Processing Unit', 'Core Program Unit', 'Computer Power Unit', 'Central Print Utility'),
   ]),
 ];
+
+/** A lesson's quiz: the general questions that name the lesson, then its own. */
+function lessonPack({ slug, title, questions }: LessonQuiz, index: number): Pack {
+  const shared = GENERAL_PACKS.flatMap((p) => p.quiz.questions.filter((_, i) => p.lessons[i] === slug));
+  const own = questions.map((draft, i) => draft(POSITIONS[(index + i) % POSITIONS.length]!));
+  const all = [...shared, ...own];
+  return { id: `lesson-${slug}`, group: 'Vim lessons', quiz: { title: `${index + 1}. ${title}`, questions: all }, lessons: all.map(() => slug) };
+}
+
+export const PACKS: Pack[] = [...GENERAL_PACKS, ...LESSONS.map(lessonPack)];
 
 export const TUTOR_URL = 'https://vim.zayarnaing.com';
 
