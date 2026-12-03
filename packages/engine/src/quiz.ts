@@ -10,6 +10,7 @@ export const LIMITS = {
   maxSeconds: 60,
   defaultSeconds: 20,
   maxPlayers: 100,
+  maxBots: 20,
   nickname: 20,
 } as const;
 
@@ -94,8 +95,9 @@ export function validateQuiz(input: unknown): QuizValidation {
         if (!o) errors.push(`${where}: option ${j + 1} is empty.`);
         else if (o.length > LIMITS.option) errors.push(`${where}: option ${j + 1} must be at most ${LIMITS.option} characters.`);
       });
-      const lower = options.filter(Boolean).map((o) => o.toLowerCase());
-      if (new Set(lower).size !== lower.length) errors.push(`${where}: options must be different from each other.`);
+      // Case matters: in Vim, p and P are different answers.
+      const filled = options.filter(Boolean);
+      if (new Set(filled).size !== filled.length) errors.push(`${where}: options must be different from each other.`);
     }
 
     const correct = raw.correct;

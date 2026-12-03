@@ -1,3 +1,4 @@
+import { type BotPlan, type BotSkill, isBot, planBots, playBots } from './bots';
 import { LIMITS, type Quiz, validateNickname } from './quiz';
 import { pointsForAnswer, streakBonus } from './scoring';
 
@@ -21,6 +22,8 @@ export interface Player {
   firstQuestion: number;
   /** Rank before the latest reveal, to show who moved up. Null until the first reveal. */
   previousRank: number | null;
+  /** Set for players run by the server. */
+  bot?: BotSkill;
 }
 
 export interface Answer {
@@ -52,6 +55,8 @@ export interface GameState {
   results: Record<string, QuestionResult>;
   /** Votes per option for the latest revealed question. */
   distribution: number[];
+  /** Answers the bots have yet to give to the current question, by player ID. */
+  botPlans?: Record<string, BotPlan>;
 }
 
 export type GameError =
@@ -95,13 +100,24 @@ export function addPlayer(state: GameState, id: string, rawName: unknown): Resul
   if (state.phase === 'podium') return fail('GAME_OVER', 'This game has finished.');
   const name = validateNickname(rawName);
   if (!name.ok) return fail('INVALID_NAME', name.error);
-  if (state.players.length >= LIMITS.maxPlayers) return fail('ROOM_FULL', 'This room is full.');
   const lower = name.name.toLowerCase();
   if (state.players.some((p) => p.name.toLowerCase() === lower)) return fail('NAME_TAKEN', 'That nickname is taken.');
+  if (state.players.length >= LIMITS.maxPlayers) {
+    // A person always takes priority over a bot.
+    const bot = state.players.filter(isBot).at(-1);
+    if (!bot) return fail('ROOM_FULL', 'This room is full.');
+    removePlayer(state, bot.id);
+  }
 
-  const player: Player = {
+  const player = createPlayer(state, id, name.name);
+  state.players.push(player);
+  return ok(player);
+}
+
+export function createPlayer(state: GameState, id: string, name: string): Player {
+  return {
     id,
-    name: name.name,
+    name,
     score: 0,
     streak: 0,
     correctMs: 0,
@@ -110,8 +126,6 @@ export function addPlayer(state: GameState, id: string, rawName: unknown): Resul
     firstQuestion: state.questionIndex + 1,
     previousRank: null,
   };
-  state.players.push(player);
-  return ok(player);
 }
 
 export function removePlayer(state: GameState, id: string): Result {
@@ -120,6 +134,7 @@ export function removePlayer(state: GameState, id: string): Result {
   state.players.splice(index, 1);
   delete state.answers[id];
   delete state.results[id];
+  delete state.botPlans?.[id];
   return ok(undefined);
 }
 
@@ -128,20 +143,21 @@ export function setConnected(state: GameState, id: string, connected: boolean): 
   if (player) player.connected = connected;
 }
 
-export function startGame(state: GameState, now: number): Result {
+export function startGame(state: GameState, now: number, random: () => number = Math.random): Result {
   if (state.phase !== 'lobby') return fail('WRONG_PHASE');
   if (state.players.length === 0) return fail('NO_PLAYERS', 'Wait for at least one player.');
-  openQuestion(state, 0, now);
+  openQuestion(state, 0, now, random);
   return ok(undefined);
 }
 
-function openQuestion(state: GameState, index: number, now: number): void {
+function openQuestion(state: GameState, index: number, now: number, random: () => number): void {
   const question = state.quiz.questions[index]!;
   state.phase = 'question';
   state.questionIndex = index;
   state.questionStartedAt = now;
   state.questionEndsAt = now + question.seconds * 1000;
   state.answers = {};
+  planBots(state, random);
 }
 
 export function isEligible(state: GameState, player: Player): boolean {
@@ -210,21 +226,23 @@ export function endQuestion(state: GameState): Result {
     }
   }
 
+  state.botPlans = {};
   state.phase = 'reveal';
   return ok(undefined);
 }
 
 /** Host action: move forward one step. Reveal → leaderboard → next question (or podium after the last). */
-export function advance(state: GameState, now: number): Result {
+export function advance(state: GameState, now: number, random: () => number = Math.random): Result {
   switch (state.phase) {
     case 'question':
+      playBots(state, now);
       return endQuestion(state);
     case 'reveal':
       state.phase = 'leaderboard';
       return ok(undefined);
     case 'leaderboard':
       if (state.questionIndex + 1 >= state.quiz.questions.length) state.phase = 'podium';
-      else openQuestion(state, state.questionIndex + 1, now);
+      else openQuestion(state, state.questionIndex + 1, now, random);
       return ok(undefined);
     default:
       return fail('WRONG_PHASE');

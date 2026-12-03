@@ -44,13 +44,17 @@ describe('validateQuiz', () => {
   it('rejects duplicate, empty and overlong options', () => {
     const result = validateQuiz({
       title: 'T',
-      questions: [{ text: 'Q', options: ['Same', 'same', '', 'x'.repeat(81)], correct: 0 }],
+      questions: [{ text: 'Q', options: ['Same', 'Same ', '', 'x'.repeat(81)], correct: 0 }],
     });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors).toContain('Question 1: option 3 is empty.');
     expect(result.errors).toContain('Question 1: option 4 must be at most 80 characters.');
     expect(result.errors).toContain('Question 1: options must be different from each other.');
+  });
+
+  it('allows options that differ only by case, such as Vim commands', () => {
+    expect(validateQuiz({ title: 'T', questions: [{ text: 'Paste before?', options: ['p', 'P'], correct: 1 }] }).ok).toBe(true);
   });
 
   it('does not call empty options duplicates', () => {

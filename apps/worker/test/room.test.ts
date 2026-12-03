@@ -218,6 +218,37 @@ describe('rooms', () => {
     expect(await (await connect(pin)).request('player:rejoin', { token: ana.seat.token })).toMatchObject({ ok: false });
   });
 
+  it('plays bots the host adds, on alarms, without making people wait', async () => {
+    const { pin, hostToken } = await createRoom();
+    const h = await host(pin, hostToken);
+    const ana = await player(pin, 'Ana');
+    expect(await ana.request('host:addBots', { count: 1, skill: 'easy' })).toMatchObject({ ok: false, error: { code: 'NOT_HOST' } });
+    expect(await h.request('host:addBots', { count: 3, skill: 'hard' })).toMatchObject({ ok: true });
+    const lobby = await h.until<HostView>((v) => v.players.length === 4);
+    const bots = lobby.players.filter((p) => p.bot);
+    expect(bots).toHaveLength(3);
+    expect(await h.request('host:kick', { playerId: bots[0]!.id })).toMatchObject({ ok: true });
+
+    await h.request('host:start');
+    await ana.until<PlayerView>((v) => v.phase === 'question');
+    expect(await h.request('host:addBots', { count: 1, skill: 'easy' })).toMatchObject({ ok: false, error: { code: 'WRONG_PHASE' } });
+
+    // Make one bot due, then fire its alarm: the host's counter moves and the question stays open.
+    const stub = env.ROOMS.getByName(pin);
+    await runInDurableObject(stub, async (room: Room) => {
+      const { game } = (room as unknown as { data: { game: { botPlans: Record<string, { at: number }> } } }).data;
+      game.botPlans[bots[1]!.id]!.at = Date.now() - 1;
+      game.botPlans[bots[2]!.id]!.at = Date.now() + 8_000;
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect((await h.until<HostView>((v) => v.answeredCount === 1)).phase).toBe('question');
+
+    await ana.request('player:answer', { questionIndex: 0, choice: 1 });
+    const reveal = await h.until<HostView>((v) => v.phase === 'reveal');
+    expect(reveal.distribution!.reduce((a, b) => a + b)).toBe(3);
+    expect(reveal.leaderboard.filter((e) => e.bot)).toHaveLength(2);
+  });
+
   it('rejects malformed messages without closing the socket', async () => {
     const { pin } = await createRoom();
     const c = await connect(pin);

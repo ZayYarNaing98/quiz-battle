@@ -1,9 +1,11 @@
+import { RichText } from './RichText';
+
 /** Each answer has a letter, a colour and a shape, so it never relies on colour alone. */
 export const ANSWER_STYLES = [
-  { letter: 'A', bg: 'bg-rose-600', text: 'text-white', bar: 'bg-rose-500', shape: 'triangle' },
-  { letter: 'B', bg: 'bg-sky-700', text: 'text-white', bar: 'bg-sky-500', shape: 'diamond' },
-  { letter: 'C', bg: 'bg-amber-400', text: 'text-amber-950', bar: 'bg-amber-400', shape: 'circle' },
-  { letter: 'D', bg: 'bg-emerald-700', text: 'text-white', bar: 'bg-emerald-500', shape: 'square' },
+  { letter: 'A', bg: 'bg-rose-600 [--side:#881337]', text: 'text-white', bar: '#f43f5e', shape: 'triangle' },
+  { letter: 'B', bg: 'bg-sky-700 [--side:#0c4a6e]', text: 'text-white', bar: '#0ea5e9', shape: 'diamond' },
+  { letter: 'C', bg: 'bg-amber-400 [--side:#b45309] [--code-bg:rgb(255_255_255/0.35)]', text: 'text-amber-950', bar: '#fbbf24', shape: 'circle' },
+  { letter: 'D', bg: 'bg-emerald-700 [--side:#064e3b]', text: 'text-white', bar: '#10b981', shape: 'square' },
 ] as const;
 
 export function Shape({ index, className = 'h-6 w-6' }: { index: number; className?: string }) {
@@ -23,21 +25,20 @@ interface TileProps {
   text: string;
   /** Reveal state: true = correct, false = wrong and dimmed, undefined = not revealed. */
   correct?: boolean;
-  size?: 'md' | 'lg';
 }
 
 /** An option as shown on the host's big screen. */
-export function OptionTile({ index, text, correct, size = 'lg' }: TileProps) {
+export function OptionTile({ index, text, correct }: TileProps) {
   const style = ANSWER_STYLES[index]!;
-  const dim = correct === false ? 'opacity-35' : '';
-  const ring = correct === true ? 'ring-4 ring-white' : '';
+  const state = correct === undefined ? '' : correct ? 'tile-correct outline-4 outline-white' : 'tile-wrong';
   return (
     <div
-      className={`flex items-center gap-4 rounded-2xl px-5 ${size === 'lg' ? 'min-h-24 py-4 text-2xl md:text-3xl' : 'min-h-16 py-3 text-lg'} font-bold ${style.bg} ${style.text} ${dim} ${ring} transition`}
+      className={`key tile flex min-h-24 items-center gap-4 rounded-2xl px-5 py-4 text-2xl font-bold md:text-3xl ${style.bg} ${style.text} ${state}`}
+      style={{ animationDelay: `${index * 90}ms` }}
     >
       <Shape index={index} className="h-8 w-8 shrink-0" />
       <span className="sr-only">{style.letter}.</span>
-      <span className="min-w-0 flex-1 break-words">{text}</span>
+      <span className="min-w-0 flex-1 break-words"><RichText text={text} /></span>
       {correct === true && (
         <svg viewBox="0 0 24 24" className="h-9 w-9 shrink-0" aria-label="Correct answer" fill="none" stroke="currentColor" strokeWidth={3}>
           <path d="m5 12 5 5L20 7" strokeLinecap="round" strokeLinejoin="round" />

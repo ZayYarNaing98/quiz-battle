@@ -5,11 +5,15 @@ import type { ConnectionState } from '../useRoom';
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-violet-500 text-white hover:bg-violet-400 disabled:bg-violet-500/40',
-  secondary: 'bg-panel text-slate-100 ring-1 ring-line hover:bg-line disabled:opacity-50',
-  danger: 'bg-rose-600 text-white hover:bg-rose-500 disabled:opacity-50',
+  primary: 'key [--side:#4c1d95] bg-violet-600 text-white hover:bg-violet-500 disabled:opacity-50',
+  secondary: 'key [--side:#1a1640] bg-line text-white hover:bg-[#4a4290] disabled:opacity-50',
+  danger: 'key [--side:#881337] bg-rose-600 text-white hover:bg-rose-500 disabled:opacity-50',
   ghost: 'text-slate-300 hover:bg-panel hover:text-white disabled:opacity-50',
 };
+
+/** Button looks, for links that should match. */
+export const buttonClass = (variant: Variant = 'primary') =>
+  `inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 disabled:cursor-not-allowed ${VARIANTS[variant]}`;
 
 export function Button({
   variant = 'primary',
@@ -19,7 +23,7 @@ export function Button({
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
+      className={`${buttonClass(variant)} ${className}`}
       {...props}
     />
   );
@@ -50,10 +54,12 @@ export function Logo({ small = false }: { small?: boolean }) {
         <span className="rounded-sm bg-amber-500" />
         <span className="rounded-sm bg-emerald-600" />
       </span>
-      <span className={small ? 'text-base' : 'text-xl'}>Quiz Battle</span>
+      <span className={small ? 'text-base' : 'text-xl'}>Vim Quiz</span>
     </Link>
   );
 }
+
+const REPO = 'https://github.com/ZayYarNaing98/vim-quiz';
 
 export function Page({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
@@ -70,6 +76,15 @@ export function Page({ children, wide = false }: { children: ReactNode; wide?: b
         </nav>
       </header>
       <main className={`mx-auto px-4 pb-16 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}>{children}</main>
+      <footer className="mx-auto flex max-w-5xl flex-wrap gap-x-5 gap-y-1 border-t border-line px-4 py-6 text-sm text-slate-300">
+        <span className="mr-auto">Vim Quiz is open source.</span>
+        <a href={`${REPO}/blob/main/CONTRIBUTING.md`} className="underline hover:text-white">
+          Suggest a question
+        </a>
+        <a href={REPO} className="underline hover:text-white">
+          Source on GitHub
+        </a>
+      </footer>
     </div>
   );
 }
@@ -103,6 +118,10 @@ export function ConnectionBanner({ state, onRetry }: { state: ConnectionState; o
       )}
     </div>
   );
+}
+
+export function BotTag() {
+  return <span className="shrink-0 rounded-md bg-cyan-300 px-1.5 py-0.5 text-xs font-bold text-cyan-950">BOT</span>;
 }
 
 export function ordinal(n: number): string {
