@@ -450,6 +450,17 @@ kbd:first-child {
   }
 }
 
+@media (max-width: 375px) {
+  .main-nav a {
+    padding: 0 0.4rem;
+    font-size: 0.8rem;
+  }
+
+  .main-nav a:last-child {
+    margin-right: -0.4rem;
+  }
+}
+
 @media (max-width: 640px) {
   main {
     padding: 1.25rem 0.75rem 2rem;

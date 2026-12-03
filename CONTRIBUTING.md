@@ -18,7 +18,9 @@ pick('Which command deletes the whole current line?', '`dd`', '`dw`', '`D`', '`x
 fact('`42G` jumps to line 42.', true),
 ```
 
-If a [Vim TypeTutor](https://vim.zayarnaing.com) lesson teaches it, wrap the question in `learn('<lesson slug>', …)`. The slug is the last part of the lesson's address.
+If a [Vim TypeTutor](https://vim.zayarnaing.com) lesson teaches it, wrap the question in `learn('<lesson slug>', …)`. The slug is the last part of the lesson's address. The question then also appears in that lesson's quiz.
+
+Questions only for a lesson's quiz go in `src/lessons.ts`. Each lesson quiz has five questions in total, so adding one means replacing another.
 
 - Try the answer in Vim started with `vim --clean`, or in a shell, before you send it.
 - Check that no wrong option also works.
