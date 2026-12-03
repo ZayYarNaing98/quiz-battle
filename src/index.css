@@ -117,9 +117,17 @@ main > h1 {
   font-weight: 800;
 }
 
+.main-nav {
+  display: flex;
+  align-self: stretch;
+}
+
 .main-nav a {
-  display: inline-block;
-  padding: 0.75rem;
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  border: solid transparent;
+  border-width: 4px 0;
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--text);
@@ -130,8 +138,19 @@ main > h1 {
   margin-right: -0.75rem;
 }
 
-.main-nav a:hover {
+.main-nav a:hover,
+.main-nav a.active {
   color: var(--text-strong);
+}
+
+.main-nav a.active {
+  border-bottom-color: var(--text-strong);
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 1.25rem;
+  padding: 0.25rem 0;
 }
 
 footer {
@@ -421,6 +440,12 @@ kbd:first-child {
 /* Phones have no j, k or Enter to press. */
 @media (hover: none) and (pointer: coarse) {
   .key-help {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-name {
     display: none;
   }
 }
