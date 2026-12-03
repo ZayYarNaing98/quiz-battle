@@ -23,7 +23,7 @@ export class HttpError extends Error {
   }
 }
 
-export async function readJson(request: Request): Promise<unknown> {
+async function readJson(request: Request): Promise<unknown> {
   const text = await request.text();
   if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) throw new HttpError(413, 'Request body is too large.');
   try {
@@ -33,7 +33,7 @@ export async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-export function parseQuiz(input: unknown): Quiz {
+function parseQuiz(input: unknown): Quiz {
   const result = validateQuiz(input);
   if (!result.ok) throw new HttpError(422, 'The quiz is not valid.', result.errors);
   return result.quiz;
@@ -55,11 +55,6 @@ async function loadRow(db: D1Database, id: string): Promise<QuizRow> {
 
 async function authorize(request: Request, row: QuizRow): Promise<void> {
   if (!sameSecret(await sha256(bearer(request)), row.edit_key_hash)) throw new HttpError(403, 'This edit key does not match the quiz.');
-}
-
-export async function loadQuiz(db: D1Database, id: string): Promise<Quiz> {
-  const row = await loadRow(db, id);
-  return JSON.parse(row.data) as Quiz;
 }
 
 export async function createQuiz(db: D1Database, request: Request) {

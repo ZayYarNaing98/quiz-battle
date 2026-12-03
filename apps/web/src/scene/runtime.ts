@@ -20,8 +20,7 @@ export interface Stage {
   still: boolean;
 }
 
-export interface SceneParts<T> {
-  update?: (data: T) => void;
+export interface SceneParts {
   /** Advance the animation. `t` is seconds since mounting, `dt` since the last frame. */
   frame: (t: number, dt: number) => void;
   /** Place the camera for this width / height. */
@@ -29,15 +28,10 @@ export interface SceneParts<T> {
   dispose?: () => void;
 }
 
-export interface Mounted<T> {
-  update: (data: T) => void;
-  dispose: () => void;
-}
+export type SceneBuilder = (stage: Stage) => SceneParts;
 
-export type SceneBuilder<T> = (stage: Stage) => SceneParts<T>;
-
-/** Render a scene into `el` until disposed. Throws if WebGL is unavailable. */
-export function mountScene<T>(el: HTMLElement, build: SceneBuilder<T>): Mounted<T> {
+/** Render a scene into `el` and return a function that removes it. Throws if WebGL is unavailable. */
+export function mountScene(el: HTMLElement, build: SceneBuilder): () => void {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = NeutralToneMapping;
@@ -115,31 +109,25 @@ export function mountScene<T>(el: HTMLElement, build: SceneBuilder<T>): Mounted<
   motion.addEventListener('change', onMotion);
   document.addEventListener('visibilitychange', sync);
 
-  return {
-    update(data) {
-      parts.update?.(data);
-      if (stage.still) draw(0);
-    },
-    dispose() {
-      cancelAnimationFrame(raf);
-      parts.dispose?.();
-      resize.disconnect();
-      visible.disconnect();
-      motion.removeEventListener('change', onMotion);
-      document.removeEventListener('visibilitychange', sync);
-      scene.traverse((o) => {
-        if (!(o instanceof Mesh)) return;
-        o.geometry.dispose();
-        for (const m of ([] as Material[]).concat(o.material)) {
-          (m as Material & { map?: Texture | null }).map?.dispose();
-          m.dispose();
-        }
-      });
-      environment.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-      renderer.domElement.remove();
-    },
+  return () => {
+    cancelAnimationFrame(raf);
+    parts.dispose?.();
+    resize.disconnect();
+    visible.disconnect();
+    motion.removeEventListener('change', onMotion);
+    document.removeEventListener('visibilitychange', sync);
+    scene.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      o.geometry.dispose();
+      for (const m of ([] as Material[]).concat(o.material)) {
+        (m as Material & { map?: Texture | null }).map?.dispose();
+        m.dispose();
+      }
+    });
+    environment.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
   };
 }
 

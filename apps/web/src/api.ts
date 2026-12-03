@@ -36,8 +36,4 @@ export const api = {
   updateQuiz: (id: string, quiz: Quiz, editKey: string) =>
     call<{ updatedAt: number }>(`/api/quizzes/${id}`, { method: 'PUT', body: JSON.stringify(quiz), headers: auth(editKey) }),
   deleteQuiz: (id: string, editKey: string) => call<void>(`/api/quizzes/${id}`, { method: 'DELETE', headers: auth(editKey) }),
-  createRoom: (source: { quizId: string } | { quiz: Quiz }) =>
-    call<{ pin: string; hostToken: string }>('/api/rooms', { method: 'POST', body: JSON.stringify(source) }),
-  roomInfo: (pin: string) =>
-    call<{ exists: false } | { exists: true; phase: string; title: string; players: number }>(`/api/rooms/${pin}`),
 };

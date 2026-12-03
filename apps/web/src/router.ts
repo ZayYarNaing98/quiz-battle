@@ -2,26 +2,23 @@ import { useSyncExternalStore } from 'react';
 
 export type Route =
   | { name: 'home' }
-  | { name: 'join'; pin: string | null }
-  | { name: 'host'; pin: string }
   | { name: 'create' }
   | { name: 'edit'; id: string }
   | { name: 'quizzes' }
   | { name: 'practice'; packId: string }
+  | { name: 'quiz'; id: string }
   | { name: 'notFound' };
 
 export function parseRoute(pathname: string): Route {
   if (pathname === '/') return { name: 'home' };
   if (pathname === '/create') return { name: 'create' };
   if (pathname === '/quizzes') return { name: 'quizzes' };
-  let m = pathname.match(/^\/join(?:\/(\d{6}))?\/?$/);
-  if (m) return { name: 'join', pin: m[1] ?? null };
-  m = pathname.match(/^\/host\/(\d{6})\/?$/);
-  if (m) return { name: 'host', pin: m[1]! };
-  m = pathname.match(/^\/edit\/([2-9a-zA-Z]{10})\/?$/);
+  let m = pathname.match(/^\/edit\/([2-9a-zA-Z]{10})\/?$/);
   if (m) return { name: 'edit', id: m[1]! };
   m = pathname.match(/^\/practice\/([a-z-]+)\/?$/);
   if (m) return { name: 'practice', packId: m[1]! };
+  m = pathname.match(/^\/quiz\/([2-9a-zA-Z]{10})\/?$/);
+  if (m) return { name: 'quiz', id: m[1]! };
   return { name: 'notFound' };
 }
 

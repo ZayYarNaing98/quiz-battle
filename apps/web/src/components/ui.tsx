@@ -1,6 +1,5 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { type ButtonHTMLAttributes, type ReactNode, useState } from 'react';
 import { navigate } from '../router';
-import type { ConnectionState } from '../useRoom';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -106,26 +105,20 @@ export function ErrorList({ errors }: { errors: string[] }) {
   );
 }
 
-export function ConnectionBanner({ state, onRetry }: { state: ConnectionState; onRetry: () => void }) {
-  if (state === 'open' || state === 'closed') return null;
+export function CopyLinkButton({ url, label = 'Copy link' }: { url: string; label?: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setState('copied');
+    } catch {
+      setState('failed');
+    }
+    setTimeout(() => setState('idle'), 2000);
+  };
   return (
-    <div role="status" className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-3 bg-amber-500 px-4 py-2 text-sm font-semibold text-amber-950">
-      {state === 'connecting' ? 'Connecting…' : 'Connection lost. Reconnecting…'}
-      {state === 'reconnecting' && (
-        <button type="button" onClick={onRetry} className="rounded-md bg-amber-950/15 px-2 py-0.5 underline-offset-2 hover:underline">
-          Reconnect now
-        </button>
-      )}
-    </div>
+    <Button variant="secondary" onClick={copy} aria-live="polite">
+      {{ idle: label, copied: 'Link copied', failed: 'Could not copy' }[state]}
+    </Button>
   );
-}
-
-export function BotTag() {
-  return <span className="shrink-0 rounded-md bg-cyan-300 px-1.5 py-0.5 text-xs font-bold text-cyan-950">BOT</span>;
-}
-
-export function ordinal(n: number): string {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return n + (s[(v - 20) % 10] ?? s[v] ?? s[0]!);
 }

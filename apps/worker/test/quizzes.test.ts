@@ -5,7 +5,7 @@ const BASE = 'http://example.com';
 
 const quiz = {
   title: 'Capitals',
-  questions: [{ kind: 'choice', text: 'Capital of Japan?', options: ['Osaka', 'Tokyo'], correct: 1, seconds: 10 }],
+  questions: [{ kind: 'choice', text: 'Capital of Japan?', options: ['Osaka', 'Tokyo'], correct: 1 }],
 };
 
 const call = (path: string, init?: RequestInit) => exports.default.fetch(`${BASE}${path}`, init);
@@ -77,6 +77,10 @@ describe('quiz API', () => {
     // Another visitor is unaffected.
     const other = await call('/api/quizzes', { method: 'POST', body: JSON.stringify(quiz), headers: { 'CF-Connecting-IP': ip() } });
     expect(other.status).toBe(201);
+  });
+
+  it('has no live game rooms', async () => {
+    expect((await call('/api/rooms', { method: 'POST', body: JSON.stringify({ quiz }) })).status).toBe(404);
   });
 
   it('returns 404 for unknown or malformed IDs', async () => {

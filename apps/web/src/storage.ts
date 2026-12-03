@@ -28,15 +28,6 @@ export interface SavedQuiz {
 }
 
 export const storage = {
-  hostToken: (pin: string) => read<string | null>(`host:${pin}`, null),
-  setHostToken: (pin: string, token: string) => write(`host:${pin}`, token),
-
-  seatToken: (pin: string) => read<string | null>(`seat:${pin}`, null),
-  setSeatToken: (pin: string, token: string | null) => write(`seat:${pin}`, token),
-
-  nickname: () => read<string>('nickname', ''),
-  setNickname: (name: string) => write('nickname', name),
-
   quizzes: () => read<SavedQuiz[]>('quizzes', []),
   editKey: (id: string) => storage.quizzes().find((q) => q.id === id)?.editKey ?? null,
   saveQuiz: (entry: SavedQuiz) => {
