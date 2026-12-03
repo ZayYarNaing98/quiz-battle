@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { ApiError, api } from '../api';
 import { type SavedQuiz, storage } from '../storage';
-import { hostQuiz } from './Home';
-import { Button, ErrorList, Link, Page, buttonClass } from './ui';
+import { Button, CopyLinkButton, ErrorList, Link, Page, buttonClass } from './ui';
 
 export function MyQuizzes() {
   const [quizzes, setQuizzes] = useState<SavedQuiz[]>(() => storage.quizzes());
@@ -35,7 +34,7 @@ export function MyQuizzes() {
     });
 
   return (
-    <Page>
+    <Page wide>
       <div className="mt-4 mb-6 flex items-center justify-between">
         <h1 className="text-3xl font-black text-white">My quizzes</h1>
         <Link to="/create" className={buttonClass()}>
@@ -75,9 +74,10 @@ export function MyQuizzes() {
                 </>
               ) : (
                 <>
-                  <Button onClick={() => run(q.id, () => hostQuiz({ quizId: q.id }))} disabled={busy === q.id}>
-                    {busy === q.id ? 'Opening…' : 'Host'}
-                  </Button>
+                  <Link to={`/quiz/${q.id}`} className={buttonClass()}>
+                    Play
+                  </Link>
+                  <CopyLinkButton url={`${location.origin}/quiz/${q.id}`} />
                   <Link to={`/edit/${q.id}`} className={buttonClass('secondary')}>
                     Edit
                   </Link>

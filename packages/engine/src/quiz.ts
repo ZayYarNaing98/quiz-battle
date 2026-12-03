@@ -6,12 +6,6 @@ export const LIMITS = {
   option: 80,
   minOptions: 2,
   maxOptions: 4,
-  minSeconds: 5,
-  maxSeconds: 60,
-  defaultSeconds: 20,
-  maxPlayers: 100,
-  maxBots: 20,
-  nickname: 20,
 } as const;
 
 export type QuestionKind = 'choice' | 'truefalse';
@@ -23,7 +17,6 @@ export interface Question {
   options: string[];
   /** Index into `options`. */
   correct: number;
-  seconds: number;
 }
 
 export interface Quiz {
@@ -105,38 +98,8 @@ export function validateQuiz(input: unknown): QuizValidation {
       errors.push(`${where}: choose which option is correct.`);
     }
 
-    let seconds: number = LIMITS.defaultSeconds;
-    if (raw.seconds !== undefined) {
-      if (
-        typeof raw.seconds !== 'number' ||
-        !Number.isInteger(raw.seconds) ||
-        raw.seconds < LIMITS.minSeconds ||
-        raw.seconds > LIMITS.maxSeconds
-      ) {
-        errors.push(`${where}: time limit must be ${LIMITS.minSeconds}–${LIMITS.maxSeconds} seconds.`);
-      } else {
-        seconds = raw.seconds;
-      }
-    }
-
-    questions.push({ kind, text, options, correct: typeof correct === 'number' ? correct : 0, seconds });
+    questions.push({ kind, text, options, correct: typeof correct === 'number' ? correct : 0 });
   });
 
   return errors.length ? { ok: false, errors } : { ok: true, quiz: { title, questions } };
-}
-
-export type NicknameValidation = { ok: true; name: string } | { ok: false; error: string };
-
-export function validateNickname(input: unknown): NicknameValidation {
-  const name = cleanText(input);
-  if (!name) return { ok: false, error: 'Enter a nickname.' };
-  if ([...name].length > LIMITS.nickname) return { ok: false, error: `Nicknames are at most ${LIMITS.nickname} characters.` };
-  return { ok: true, name };
-}
-
-/** Room PINs are 6 digits and never start with 0, so they survive being typed as numbers. */
-export const PIN_PATTERN = /^[1-9][0-9]{5}$/;
-
-export function newPin(random: () => number = Math.random): string {
-  return String(100000 + Math.floor(random() * 900000));
 }

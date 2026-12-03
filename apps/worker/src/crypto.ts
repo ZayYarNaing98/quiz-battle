@@ -1,6 +1,6 @@
 const ID_ALPHABET = '23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
 
-/** Random hex string; 32 bytes gives 256 bits, used for host tokens, seat tokens and edit keys. */
+/** Random hex string; 32 bytes gives 256 bits, used for edit keys. */
 export function randomToken(bytes = 32): string {
   return [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }

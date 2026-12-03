@@ -1,12 +1,12 @@
 # Vim Quiz
 
-An open source, live multiplayer quiz about Vim and Linux, for 1–100 players on Cloudflare's Free plan. A host shows the quiz on a big screen; players join from their phones with a 6-digit PIN and answer against a countdown. Faster correct answers score more.
+Free, open source quizzes on Vim and Linux at [quiz.zayarnaing.com](https://quiz.zayarnaing.com). Pick a quiz and play: no sign-up, no timer, and the answer after each question. Anyone can also make a quiz and share its link.
 
 Design: [`docs/design.md`](docs/design.md)
 
-- `packages/engine`: pure game rules (states, scoring, streaks, ties, quiz validation), views and the wire protocol. Shared by the Worker and the client.
-- `apps/worker`: Cloudflare Worker. Serves the client and the quiz API, and routes each room PIN to its own `Room` Durable Object (hibernating WebSockets, SQLite state, alarms for question timers and room expiry). Saved quizzes are in D1.
-- `apps/web`: React + Vite + Tailwind client with host and player screens and the quiz editor.
+- `packages/engine`: the quiz format and its validation, shared by the Worker and the client.
+- `apps/worker`: Cloudflare Worker. Serves the client and the quiz API. Saved quizzes are in D1.
+- `apps/web`: React + Vite + Tailwind client with the quizzes and the editor.
 
 ## Vim TypeTutor
 
@@ -27,13 +27,17 @@ For hot reload of the client, run the Worker and Vite separately:
 
 ```sh
 npm run migrate:local -w @quiz/worker
-npm run dev -w @quiz/worker   # Terminal 1: API + Durable Objects on :8787
+npm run dev -w @quiz/worker   # Terminal 1: API on :8787
 npm run dev:web               # Terminal 2: client on :5173, proxies /api to :8787
 ```
 
-Every ready-made quiz can be played alone at `/practice/<id>`. To try a live game by yourself, host one, add bots in the lobby, and choose **Play on this device too**.
+| Page | What it is |
+| --- | --- |
+| `/practice/<id>` | A built-in quiz from `apps/web/src/packs.ts` |
+| `/quiz/<id>` | A quiz someone made, public to anyone with the link |
+| `/create`, `/edit/<id>` | The editor |
 
-The ready-made quizzes, which also fill the editor's question library, are in `apps/web/src/packs.ts`: 60 Vim questions that follow the lessons of [Vim TypeTutor](https://vim.zayarnaing.com), 60 on Linux, and 20 on history and the web. Text between backticks is shown as code. The 3D scenes are in `apps/web/src/scene` and load three.js only on the home page and the host's lobby and results screens.
+`packs.ts` has 60 Vim questions that follow the lessons of Vim TypeTutor, 60 on Linux, and 20 on history and the web. They also fill the editor's question library. Text between backticks is shown as code. The 3D scene in `apps/web/src/scene` loads three.js only on the home page.
 
 ## Test
 
@@ -42,17 +46,7 @@ npm test           # builds the client, then engine, worker and web tests
 npm run typecheck
 ```
 
-The engine tests include simulated 100-player games. The Worker tests run inside the Workers runtime and play full games over WebSockets, including reconnects, timer expiry and the rate limit.
-
-## Rules
-
-- Correct answers earn 500–1,000 points, falling linearly with time taken. Each consecutive correct answer after the first adds 100, up to 500.
-- Equal scores are ranked by total time on correct answers, then by who joined first.
-- The server times every answer and never sends the correct answer before the reveal.
-- A question ends when its timer runs out or every connected player has answered.
-- Players can join mid-game and answer from the next question. A seat token on the device restores their score after a reconnect.
-- The host can add up to 20 bots in the lobby (easy, medium or hard). They are always labelled as bots, people never wait for them, and they give up their place if the room is full.
-- A room closes 2 hours after its last activity.
+The Worker tests run inside the Workers runtime against a local D1 database.
 
 ## Deploy
 
@@ -64,7 +58,7 @@ npx wrangler login
 npx wrangler d1 create quiz-battle   # prints the database_id
 ```
 
-The Worker and its database keep the project's first name, `quiz-battle`: renaming a deployed Worker creates a new one without its rooms.
+The Worker and its database keep the project's first name, `quiz-battle`: renaming a deployed Worker creates a second one.
 
 To run your own copy, change `routes` in `apps/worker/wrangler.jsonc` to your domain. Put the database ID in `apps/worker/wrangler.jsonc` as `database_id`. The tables are created by the migrations in step 2.
 
@@ -84,10 +78,8 @@ The app is served at `https://quiz.zayarnaing.com` (a Workers custom domain; Clo
 
 | Limit | Value |
 | --- | --- |
-| Players per room | 100, including up to 20 bots |
 | Questions per quiz | 1–50 |
-| Time per question | 5–60 seconds |
-| Quiz and room creation | 30 per minute per IP |
+| Quiz creation | 30 per minute per IP |
 
 ## License
 

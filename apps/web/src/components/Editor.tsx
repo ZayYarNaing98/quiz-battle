@@ -5,9 +5,8 @@ import { PACKS, PACK_GROUPS } from '../packs';
 import { navigate } from '../router';
 import { storage } from '../storage';
 import { ANSWER_STYLES, Shape } from './answers';
-import { hostQuiz } from './Home';
 import { RichText } from './RichText';
-import { Button, ErrorList, Page } from './ui';
+import { Button, CopyLinkButton, ErrorList, Page } from './ui';
 
 interface DraftQuestion {
   key: number;
@@ -15,7 +14,6 @@ interface DraftQuestion {
   text: string;
   options: string[];
   correct: number;
-  seconds: number;
 }
 
 interface Draft {
@@ -23,12 +21,11 @@ interface Draft {
   questions: DraftQuestion[];
 }
 
-const SECONDS = [5, 10, 15, 20, 30, 45, 60];
 let nextKey = 1;
 /** Saving a new quiz moves to /edit/<id>, which remounts the editor; this keeps the edit-link notice across that. */
 let justCreatedId: string | null = null;
 
-const blankQuestion = (): DraftQuestion => ({ key: nextKey++, kind: 'choice', text: '', options: ['', '', '', ''], correct: 0, seconds: LIMITS.defaultSeconds });
+const blankQuestion = (): DraftQuestion => ({ key: nextKey++, kind: 'choice', text: '', options: ['', '', '', ''], correct: 0 });
 
 const toDraft = (quiz: Quiz): Draft => ({ title: quiz.title, questions: quiz.questions.map((q) => ({ ...q, options: [...q.options], key: nextKey++ })) });
 
@@ -64,7 +61,7 @@ export function Editor({ id }: { id: string | null }) {
   const [otherErrors, setErrors] = useState<string[]>([]);
   /** After a save fails validation, keep checking so each problem disappears as it is fixed. */
   const [checking, setChecking] = useState(false);
-  const [busy, setBusy] = useState<'save' | 'host' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'play' | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
   const [editKey, setEditKey] = useState<string | null>(null);
@@ -139,14 +136,10 @@ export function Editor({ id }: { id: string | null }) {
     setBusy(null);
   };
 
-  const onHost = async () => {
-    setBusy('host');
-    try {
-      const quizId = readOnly ? id : dirty || !id ? await save() : id;
-      if (quizId) await hostQuiz({ quizId });
-    } catch (err) {
-      setErrors([err instanceof ApiError ? err.message : 'Could not open a room.']);
-    }
+  const onPlay = async () => {
+    setBusy('play');
+    const quizId = readOnly || (id && !dirty) ? id : await save();
+    if (quizId) navigate(`/quiz/${quizId}`);
     setBusy(null);
   };
 
@@ -240,26 +233,30 @@ export function Editor({ id }: { id: string | null }) {
               {busy === 'save' ? 'Saving…' : 'Save'}
             </Button>
           )}
-          <Button onClick={onHost} disabled={busy !== null}>
-            {busy === 'host' ? 'Opening room…' : 'Host now'}
+          <Button onClick={onPlay} disabled={busy !== null}>
+            {busy === 'play' ? 'Saving…' : readOnly || (id && !dirty) ? 'Play' : 'Save and play'}
           </Button>
         </div>
       </div>
 
       {readOnly && (
         <p className="slab mb-6 p-4 text-sm text-slate-200">
-          You can host this quiz, but editing needs its edit link. Open the edit link on this device to make changes.
+          You can play this quiz, but editing needs its edit link. Open the edit link on this device to make changes.
         </p>
       )}
 
       {justCreated && editLink && (
         <div className="mb-6 rounded-xl bg-emerald-950/60 p-4 text-sm text-emerald-100 ring-1 ring-emerald-800">
-          <p className="font-semibold">Saved. Keep this edit link to change the quiz from another device:</p>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p>
+              <span className="font-semibold">Saved and public.</span> Anyone with the link can play it.
+            </p>
+            <CopyLinkButton url={`${location.origin}/quiz/${id}`} label="Copy public link" />
+          </div>
+          <p className="font-semibold">Keep this private edit link to change the quiz from another device:</p>
           <div className="mt-2 flex gap-2">
             <input readOnly value={editLink} aria-label="Edit link" className="min-w-0 flex-1 rounded-lg bg-black/30 px-3 py-2 font-mono text-xs" onFocus={(e) => e.target.select()} />
-            <Button variant="secondary" onClick={() => void navigator.clipboard?.writeText(editLink)}>
-              Copy
-            </Button>
+            <CopyLinkButton url={editLink} label="Copy edit link" />
           </div>
           <p className="mt-2 text-emerald-200/80">Anyone with this link can edit or delete the quiz.</p>
         </div>
@@ -376,7 +373,7 @@ function Segmented<T extends string | number>({ label, name, value, options, onC
   );
 }
 
-/** Edit one question on the same tiles the players will see. */
+/** Edit one question on the same tiles people will answer on. */
 function QuestionStage({ q, index, onChange }: { q: DraftQuestion; index: number; onChange: (fn: (q: DraftQuestion) => DraftQuestion) => void }) {
   const setKind = (kind: QuestionKind) =>
     onChange((x) => ({
@@ -385,8 +382,6 @@ function QuestionStage({ q, index, onChange }: { q: DraftQuestion; index: number
       options: kind === 'truefalse' ? [...TRUE_FALSE_OPTIONS] : x.kind === 'truefalse' ? ['', '', '', ''] : x.options,
       correct: kind === 'truefalse' ? Math.min(x.correct, 1) : x.correct,
     }));
-  // An imported quiz may use a time that isn't one of the usual choices.
-  const times = [...new Set([...SECONDS, q.seconds])].sort((a, b) => a - b);
 
   return (
     <section aria-label={`Question ${index + 1}`}>
@@ -402,16 +397,6 @@ function QuestionStage({ q, index, onChange }: { q: DraftQuestion; index: number
               { value: 'truefalse', label: 'True or false' },
             ]}
           />
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-slate-200">Seconds</span>
-            <Segmented
-              label="Time limit in seconds"
-              name={`seconds-${q.key}`}
-              value={q.seconds}
-              onChange={(seconds) => onChange((x) => ({ ...x, seconds }))}
-              options={times.map((s) => ({ value: s, label: s }))}
-            />
-          </div>
         </div>
         <textarea
           value={q.text}

@@ -1,6 +1,6 @@
 import { type Question, type Quiz, TRUE_FALSE_OPTIONS } from '@quiz/engine';
 
-/** Built-in quizzes: host one as it is, or pick questions from them in the editor. */
+/** Built-in quizzes: play one as it is, or pick questions from them in the editor. */
 export interface Pack {
   id: string;
   group: PackGroup;
@@ -24,11 +24,11 @@ const POSITIONS = [1, 3, 0, 2, 2, 0, 3, 1, 0, 2];
 /** Multiple choice, written with the correct answer first. */
 const pick =
   (text: string, answer: string, ...wrong: string[]): Draft =>
-  (position) => ({ kind: 'choice', text, options: [...wrong.slice(0, position), answer, ...wrong.slice(position)], correct: position, seconds: 20 });
+  (position) => ({ kind: 'choice', text, options: [...wrong.slice(0, position), answer, ...wrong.slice(position)], correct: position });
 
 const fact =
   (text: string, isTrue: boolean): Draft =>
-  () => ({ kind: 'truefalse', text, options: [...TRUE_FALSE_OPTIONS], correct: isTrue ? 0 : 1, seconds: 15 });
+  () => ({ kind: 'truefalse', text, options: [...TRUE_FALSE_OPTIONS], correct: isTrue ? 0 : 1 });
 
 /** Link a question to the Vim TypeTutor lesson that teaches it, by the lesson's slug. */
 const learn = (lesson: string, draft: Draft): Draft => Object.assign((position: number) => draft(position), { lesson });

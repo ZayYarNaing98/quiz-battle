@@ -28,7 +28,7 @@ If a [Vim TypeTutor](https://vim.zayarnaing.com) lesson teaches it, wrap the que
 ## Before you open a pull request
 
 - `npm run typecheck` and `npm test` pass.
-- A new game rule goes in `packages/engine`, with a test.
+- A change to the quiz format goes in `packages/engine`, with a test.
 - Keep pull requests small and focused on one change.
 
 ## Where things go
@@ -36,8 +36,8 @@ If a [Vim TypeTutor](https://vim.zayarnaing.com) lesson teaches it, wrap the que
 | Change | Place |
 | --- | --- |
 | A question or a built-in quiz | `apps/web/src/packs.ts` |
-| A game rule, scoring or bots | `packages/engine/src` |
-| Rooms, timers and the quiz API | `apps/worker/src` |
+| The quiz format and its validation | `packages/engine/src` |
+| The quiz API | `apps/worker/src` |
 | Screens and the editor | `apps/web/src/components` |
-| 3D scenes | `apps/web/src/scene` |
+| The 3D scene | `apps/web/src/scene` |
 | A database change | a new file in `apps/worker/migrations`; never edit an applied one |

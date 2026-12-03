@@ -6,6 +6,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     // `npm run dev -w @quiz/worker` serves the API on 8787.
-    proxy: { '/api': { target: 'http://localhost:8787', ws: true } },
+    proxy: { '/api': { target: 'http://localhost:8787' } },
   },
 });
