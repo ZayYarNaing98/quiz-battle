@@ -23,6 +23,11 @@
   font-variant-ligatures: none;
 }
 
+/* Keeps the cursor line clear of the sticky header when j, k or gg scroll the page. */
+html {
+  scroll-padding: 4.5rem 0 1rem;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -81,6 +86,9 @@ main > h1 {
 /* ---------- header and footer ---------- */
 
 .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
   background: var(--bg-header);
   border-bottom: 1px solid var(--border);
 }
