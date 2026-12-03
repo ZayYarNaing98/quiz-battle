@@ -1,8 +1,8 @@
-# Quiz Battle
+# Vim Quiz
 
 ## 1. Project overview
 
-Build a live multiplayer quiz. A host creates a quiz, opens a room and shows it on a big screen. Players join from their phones with a 6-digit PIN, answer each question against a countdown, and watch a live leaderboard between questions. The fastest correct answers score the most.
+Build a live multiplayer quiz about Vim and Linux. A host creates a quiz, opens a room and shows it on a big screen. Players join from their phones with a 6-digit PIN, answer each question against a countdown, and watch a live leaderboard between questions. The fastest correct answers score the most.
 
 The app runs at `quiz.zayarnaing.com` on Cloudflare’s Free plan. Each room is a Durable Object holding the game state and WebSocket connections, and saved quizzes live in D1. Wrangler creates the D1 database and deploys the Worker.
 
@@ -28,6 +28,7 @@ The host controls the pace by moving from reveal to leaderboard to the next ques
 - **No early leaks.** Players receive the answer options without the correct answer. The server sends the correct answer only at reveal.
 - **Players.** Up to 100 per room. Nicknames are 1–20 characters and unique within the room. Players can join between questions and start with 0 points.
 - **Reconnects.** Each player gets a seat token stored on the device. Reconnecting with it restores their nickname, score and streak. A player who is disconnected when a question ends scores 0 for it.
+- **Bots.** In the lobby the host can add up to 20 bots, labelled BOT on every screen. As a question opens, the server plans each bot’s answer and time from its skill: 45%, 65% or 85% accurate, and faster at higher skill. Room alarms play the answers when due. Once every connected person has answered, the remaining planned answers count straight away. If the host ends a question early, bots that had not answered score 0.
 - **Room lifetime.** A room closes 2 hours after its last activity, and its PIN becomes free again.
 
 ## 4. Quizzes and storage
@@ -46,7 +47,7 @@ The room copies the quiz when the game starts, so editing a quiz never changes a
 ## 5. Architecture
 
 ```text
-quiz-battle/
+vim-quiz/
 ├── packages/engine/   pure game state machine, scoring, validation, wire protocol
 ├── apps/worker/       Worker: static assets, quiz API, Room Durable Object
 └── apps/web/          React + Vite + Tailwind client (host and player screens)
@@ -71,11 +72,15 @@ Rate limiting lives in the Worker rather than in a zone rule because Free plan r
 
 [Durable Objects WebSocket hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) · [Cloudflare D1](https://developers.cloudflare.com/d1/)
 
-## 6. Out of scope for version 1
+## 6. Practice and Vim TypeTutor
+
+`/practice/<id>` plays a built-in quiz alone in the browser, without a room, a timer or the server. A wrong answer links to the Vim TypeTutor lesson that teaches it, there and on players’ phones after the reveal. Vim TypeTutor links back when a lesson is finished.
+
+## 7. Out of scope for version 1
 
 Accounts, images in questions (would need R2), typed answers, team mode and multiple correct answers.
 
-## 7. Implementation plan
+## 8. Implementation plan
 
 1. **Engine.** Implement the game states, scoring, streaks, ties and quiz validation with unit tests, plus a simulated game with 100 players answering at random times.
 2. **Room Durable Object.** Lobby, join and reconnect, questions with server timers, reveal, leaderboard and podium over WebSockets. Test a full game with several clients, a reconnect mid-question and a timer expiring with missing answers.

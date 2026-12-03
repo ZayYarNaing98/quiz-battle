@@ -3,15 +3,19 @@ import {
   type GameState,
   type Quiz,
   type ServerMessage,
+  addBots,
   addPlayer,
   advance,
-  allAnswered,
   createGame,
+  endIfAnswered,
   endQuestion,
   findPlayer,
   hostView,
+  nextBotAt,
   parseClientMessage,
+  playBots,
   playerView,
+  removeBots,
   removePlayer,
   restart,
   setConnected,
@@ -23,6 +27,9 @@ import { randomToken, sameSecret, sha256 } from './crypto';
 
 /** A room closes this long after its last activity, freeing its PIN. */
 export const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+
+/** Bots answering within this long of each other share one alarm, to limit storage writes. */
+const BOT_BATCH_MS = 400;
 
 interface RoomData {
   pin: string;
@@ -130,9 +137,18 @@ export class Room extends DurableObject<Env> {
       return;
     }
     const { game } = this.data;
-    if (game.phase === 'question' && now >= game.questionEndsAt) {
-      endQuestion(game);
-      this.commit();
+    if (game.phase === 'question') {
+      const played = playBots(game, now);
+      if (now >= game.questionEndsAt) {
+        endQuestion(game);
+        this.commit();
+      } else if (endIfAnswered(game)) {
+        this.commit();
+      } else if (played) {
+        // Mid-question, only the host's counter changes.
+        this.save();
+        this.sendViews((a) => a.role === 'host');
+      }
     }
     await this.scheduleAlarm();
   }
@@ -181,9 +197,21 @@ export class Room extends DurableObject<Env> {
           socket.close(1000, 'Removed by host');
         }
         // The question may have been waiting only on the removed player.
-        if (game.phase === 'question' && game.players.some((p) => p.connected) && allAnswered(game)) endQuestion(game);
+        endIfAnswered(game);
         break;
       }
+      case 'host:addBots': {
+        requireHost();
+        if (game.phase !== 'lobby') throw new RoomError('WRONG_PHASE', 'Add bots before the game starts.');
+        const added = addBots(game, msg.payload.count, msg.payload.skill, () => crypto.randomUUID());
+        if (added === 0) throw new RoomError('ROOM_FULL', 'There is no space for more bots.');
+        break;
+      }
+      case 'host:removeBots':
+        requireHost();
+        if (game.phase !== 'lobby') throw new RoomError('WRONG_PHASE', 'Remove bots before the game starts.');
+        removeBots(game);
+        break;
       case 'player:join': {
         if (who.role !== null) throw new RoomError('ALREADY_JOINED', 'You are already in this room.');
         const id = crypto.randomUUID();
@@ -206,10 +234,7 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'player') throw new RoomError('NOT_PLAYER', 'Join the room first.');
         if (msg.payload.questionIndex !== game.questionIndex) throw new RoomError('TOO_LATE', 'This question has closed.');
         check(submitAnswer(game, who.playerId, msg.payload.choice, now));
-        if (allAnswered(game)) {
-          endQuestion(game);
-          break;
-        }
+        if (endIfAnswered(game)) break;
         // Mid-question, only the host's counter and this player's screen change.
         this.save();
         this.sendViews((a) => a.role === 'host' || (a.role === 'player' && a.playerId === who.playerId));
@@ -228,7 +253,7 @@ export class Room extends DurableObject<Env> {
     const { game } = this.data;
     setConnected(game, who.playerId, false);
     // The question may have been waiting only on this player.
-    if (game.phase === 'question' && allAnswered(game) && game.players.some((p) => p.connected)) endQuestion(game);
+    endIfAnswered(game);
     this.commit(ws);
     await this.scheduleAlarm();
   }
@@ -262,7 +287,11 @@ export class Room extends DurableObject<Env> {
     if (!this.data) return;
     const { game, lastActivity } = this.data;
     const expiry = lastActivity + ROOM_TTL_MS;
-    const next = game.phase === 'question' ? Math.min(game.questionEndsAt, expiry) : expiry;
+    let next = expiry;
+    if (game.phase === 'question') {
+      const bot = nextBotAt(game);
+      next = Math.min(game.questionEndsAt, expiry, bot === null ? Infinity : Math.max(bot, Date.now() + BOT_BATCH_MS));
+    }
     await this.ctx.storage.setAlarm(next);
   }
 

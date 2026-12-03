@@ -1,10 +1,12 @@
-import { LIMITS, type Quiz, type QuestionKind, TRUE_FALSE_OPTIONS, validateQuiz } from '@quiz/engine';
-import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { LIMITS, type Question, type Quiz, type QuestionKind, TRUE_FALSE_OPTIONS, validateQuiz } from '@quiz/engine';
+import { type ChangeEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '../api';
+import { PACKS, PACK_GROUPS } from '../packs';
 import { navigate } from '../router';
 import { storage } from '../storage';
 import { ANSWER_STYLES, Shape } from './answers';
 import { hostQuiz } from './Home';
+import { RichText } from './RichText';
 import { Button, ErrorList, Page } from './ui';
 
 interface DraftQuestion {
@@ -30,6 +32,19 @@ const blankQuestion = (): DraftQuestion => ({ key: nextKey++, kind: 'choice', te
 
 const toDraft = (quiz: Quiz): Draft => ({ title: quiz.title, questions: quiz.questions.map((q) => ({ ...q, options: [...q.options], key: nextKey++ })) });
 
+const isBlank = (q: DraftQuestion) => !q.text.trim() && q.options.every((o) => !o.trim());
+
+/** Add questions to the end, replacing the empty one a new quiz starts with. */
+const withQuestions = (d: Draft, added: Question[]): Draft => {
+  const kept = d.questions.length === 1 && isBlank(d.questions[0]!) ? [] : d.questions;
+  const fresh = added.map((q) => ({ ...q, options: [...q.options], key: nextKey++ }));
+  return { ...d, questions: [...kept, ...fresh].slice(0, LIMITS.maxQuestions) };
+};
+
+/** Indexes of the questions that validation messages ("Question 3: …") are about. */
+const questionErrors = (errors: string[]): Set<number> =>
+  new Set(errors.flatMap((e) => (/^Question (\d+):/.test(e) ? [Number(e.match(/\d+/)![0]) - 1] : [])));
+
 const toQuiz = (draft: Draft): unknown => ({
   title: draft.title,
   questions: draft.questions.map(({ key: _key, ...q }) => q),
@@ -46,13 +61,17 @@ function takeKeyFromHash(id: string): void {
 export function Editor({ id }: { id: string | null }) {
   const [draft, setDraft] = useState<Draft>(() => ({ title: '', questions: [blankQuestion()] }));
   const [loading, setLoading] = useState(id !== null);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [otherErrors, setErrors] = useState<string[]>([]);
+  /** After a save fails validation, keep checking so each problem disappears as it is fixed. */
+  const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState<'save' | 'host' | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
   const [editKey, setEditKey] = useState<string | null>(null);
   const [justCreated] = useState(() => id !== null && id === justCreatedId);
   const fileRef = useRef<HTMLInputElement>(null);
+  const libraryRef = useRef<HTMLDialogElement>(null);
+  const [selectedKey, setSelectedKey] = useState<number | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -85,9 +104,13 @@ export function Editor({ id }: { id: string | null }) {
   const save = async (): Promise<string | null> => {
     const result = validateQuiz(toQuiz(draft));
     if (!result.ok) {
-      setErrors(result.errors);
+      setErrors([]);
+      setChecking(true);
+      const first = questionErrors(result.errors).values().next().value;
+      if (first !== undefined) setSelectedKey(draft.questions[first]?.key ?? null);
       return null;
     }
+    setChecking(false);
     try {
       if (id && editKey) {
         const res = await api.updateQuiz(id, result.quiz, editKey);
@@ -161,124 +184,200 @@ export function Editor({ id }: { id: string | null }) {
   }
 
   const editLink = id && editKey ? `${location.origin}/edit/${id}#key=${editKey}` : null;
+  const { questions } = draft;
+  const index = Math.max(questions.findIndex((q) => q.key === selectedKey), 0);
+  const current = questions[index]!;
+  const validation = checking ? validateQuiz(toQuiz(draft)) : null;
+  const draftErrors = validation && !validation.ok ? validation.errors : [];
+  const errors = [...new Set([...otherErrors, ...draftErrors])];
+  const invalid = questionErrors(draftErrors);
+  const full = questions.length >= LIMITS.maxQuestions;
+
+  const addBlank = () => {
+    const q = blankQuestion();
+    update((d) => ({ ...d, questions: [...d.questions, q] }));
+    setSelectedKey(q.key);
+  };
+  const addFromLibrary = (added: Question[]) => {
+    const next = withQuestions(draft, added);
+    update(() => next);
+    setSelectedKey(next.questions[next.questions.length - added.length]?.key ?? null);
+  };
+  const move = (delta: number) =>
+    update((d) => {
+      const qs = [...d.questions];
+      const [item] = qs.splice(index, 1);
+      qs.splice(index + delta, 0, item!);
+      return { ...d, questions: qs };
+    });
+  const remove = () => {
+    setSelectedKey((questions[index + 1] ?? questions[index - 1])?.key ?? null);
+    update((d) => ({ ...d, questions: d.questions.filter((q) => q.key !== current.key) }));
+  };
 
   return (
     <Page wide>
-      <div className="mx-auto max-w-3xl">
-        <div className="sticky top-0 z-10 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-3 bg-ink/90 px-4 py-3 backdrop-blur">
-          <h1 className="text-2xl font-black text-white">{id ? (readOnly ? 'View quiz' : 'Edit quiz') : 'New quiz'}</h1>
-          <div className="flex flex-wrap items-center gap-2">
-            {savedAt && !dirty && <span className="text-sm text-slate-400">Saved</span>}
-            {!readOnly && (
-              <Button variant="secondary" onClick={onSave} disabled={busy !== null}>
-                {busy === 'save' ? 'Saving…' : 'Save'}
-              </Button>
-            )}
-            <Button onClick={onHost} disabled={busy !== null}>
-              {busy === 'host' ? 'Opening room…' : 'Host now'}
-            </Button>
-          </div>
-        </div>
-
-        {readOnly && (
-          <p className="mb-6 rounded-xl bg-panel p-4 text-sm text-slate-300 ring-1 ring-line">
-            You can host this quiz, but editing needs its edit link. Open the edit link on this device to make changes.
-          </p>
-        )}
-
-        {justCreated && editLink && (
-          <div className="mb-6 rounded-xl bg-emerald-950/60 p-4 text-sm text-emerald-100 ring-1 ring-emerald-800">
-            <p className="font-semibold">Saved. Keep this edit link to change the quiz from another device:</p>
-            <div className="mt-2 flex gap-2">
-              <input readOnly value={editLink} className="min-w-0 flex-1 rounded-lg bg-black/30 px-3 py-2 font-mono text-xs" onFocus={(e) => e.target.select()} />
-              <Button variant="secondary" onClick={() => void navigator.clipboard?.writeText(editLink)}>
-                Copy
-              </Button>
-            </div>
-            <p className="mt-2 text-emerald-200/80">Anyone with this link can edit or delete the quiz.</p>
-          </div>
-        )}
-
-        <div className="mb-6">
-          <ErrorList errors={errors} />
-        </div>
-
-        <fieldset disabled={readOnly} className="space-y-6">
-          <label className="block">
-            <span className="mb-2 block text-sm text-slate-300">Quiz title</span>
-            <input
-              value={draft.title}
-              maxLength={LIMITS.title}
-              onChange={(e) => update((d) => ({ ...d, title: e.target.value }))}
-              placeholder="e.g. Friday team trivia"
-              className="w-full rounded-xl bg-panel px-4 py-3 text-xl font-bold text-white ring-1 ring-line outline-none focus:ring-2 focus:ring-violet-400"
-            />
-          </label>
-
-          {draft.questions.map((q, i) => (
-            <QuestionCard
-              key={q.key}
-              q={q}
-              index={i}
-              count={draft.questions.length}
-              onChange={(fn) => updateQuestion(q.key, fn)}
-              onMove={(delta) =>
-                update((d) => {
-                  const qs = [...d.questions];
-                  const [item] = qs.splice(i, 1);
-                  qs.splice(i + delta, 0, item!);
-                  return { ...d, questions: qs };
-                })
-              }
-              onRemove={() => update((d) => ({ ...d, questions: d.questions.filter((x) => x.key !== q.key) }))}
-            />
-          ))}
-
+      <h1 className="sr-only">{id ? (readOnly ? 'View quiz' : 'Edit quiz') : 'New quiz'}</h1>
+      <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <input
+          value={draft.title}
+          readOnly={readOnly}
+          maxLength={LIMITS.title}
+          onChange={(e) => {
+            const title = e.target.value;
+            update((d) => ({ ...d, title }));
+          }}
+          placeholder="Name your quiz"
+          aria-label="Quiz title"
+          className="min-w-0 flex-1 basis-72 border-b-2 border-line bg-transparent py-2 text-3xl font-black text-white outline-none placeholder:text-violet-200/60 hover:border-violet-400 focus:border-violet-300"
+        />
+        <div className="flex items-center gap-3">
+          <span role="status" className="text-sm text-slate-300 empty:hidden">
+            {dirty ? 'Not saved' : savedAt ? 'Saved' : ''}
+          </span>
           {!readOnly && (
-            <Button
-              variant="secondary"
-              className="w-full py-4"
-              disabled={draft.questions.length >= LIMITS.maxQuestions}
-              onClick={() => update((d) => ({ ...d, questions: [...d.questions, blankQuestion()] }))}
-            >
-              + Add question
+            <Button variant="secondary" onClick={onSave} disabled={busy !== null}>
+              {busy === 'save' ? 'Saving…' : 'Save'}
             </Button>
           )}
-        </fieldset>
-
-        <div className="mt-8 flex flex-wrap gap-2 border-t border-line pt-6">
-          {!readOnly && (
-            <>
-              <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onImport} />
-              <Button variant="ghost" onClick={() => fileRef.current?.click()}>
-                Import JSON
-              </Button>
-            </>
-          )}
-          <Button variant="ghost" onClick={onExport}>
-            Export JSON
+          <Button onClick={onHost} disabled={busy !== null}>
+            {busy === 'host' ? 'Opening room…' : 'Host now'}
           </Button>
         </div>
       </div>
+
+      {readOnly && (
+        <p className="slab mb-6 p-4 text-sm text-slate-200">
+          You can host this quiz, but editing needs its edit link. Open the edit link on this device to make changes.
+        </p>
+      )}
+
+      {justCreated && editLink && (
+        <div className="mb-6 rounded-xl bg-emerald-950/60 p-4 text-sm text-emerald-100 ring-1 ring-emerald-800">
+          <p className="font-semibold">Saved. Keep this edit link to change the quiz from another device:</p>
+          <div className="mt-2 flex gap-2">
+            <input readOnly value={editLink} aria-label="Edit link" className="min-w-0 flex-1 rounded-lg bg-black/30 px-3 py-2 font-mono text-xs" onFocus={(e) => e.target.select()} />
+            <Button variant="secondary" onClick={() => void navigator.clipboard?.writeText(editLink)}>
+              Copy
+            </Button>
+          </div>
+          <p className="mt-2 text-emerald-200/80">Anyone with this link can edit or delete the quiz.</p>
+        </div>
+      )}
+
+      {errors.length > 0 && (
+        <div className="mb-6">
+          <ErrorList errors={errors} />
+        </div>
+      )}
+
+      <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+        <nav aria-label="Questions" className="flex min-w-0 flex-col gap-3">
+          <ol className="-m-1 flex gap-3 overflow-x-auto p-1 pb-3 md:max-h-[27rem] md:flex-col md:overflow-x-hidden md:overflow-y-auto">
+            {questions.map((q, i) => (
+              <li key={q.key} className="w-40 shrink-0 md:w-auto">
+                <Thumbnail q={q} index={i} selected={i === index} invalid={invalid.has(i)} onSelect={() => setSelectedKey(q.key)} />
+              </li>
+            ))}
+          </ol>
+          {!readOnly && (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-1">
+              <Button variant="secondary" disabled={full} onClick={addBlank}>
+                Add question
+              </Button>
+              <Button variant="secondary" disabled={full} onClick={() => libraryRef.current?.showModal()}>
+                Open library
+              </Button>
+            </div>
+          )}
+        </nav>
+
+        <div className="min-w-0">
+          <fieldset disabled={readOnly} className="min-w-0">
+            <QuestionStage key={current.key} q={current} index={index} onChange={(fn) => updateQuestion(current.key, fn)} />
+          </fieldset>
+          <div className="mt-5 flex flex-wrap items-center gap-1 text-sm">
+            {!readOnly && (
+              <>
+                <Button variant="ghost" onClick={() => move(-1)} disabled={index === 0}>
+                  Move earlier
+                </Button>
+                <Button variant="ghost" onClick={() => move(1)} disabled={index === questions.length - 1}>
+                  Move later
+                </Button>
+                <Button variant="ghost" className="hover:text-rose-300" onClick={remove} disabled={questions.length === 1}>
+                  Delete question
+                </Button>
+              </>
+            )}
+            <span className="flex-1" />
+            {!readOnly && (
+              <>
+                <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onImport} />
+                <Button variant="ghost" onClick={() => fileRef.current?.click()}>
+                  Import JSON
+                </Button>
+              </>
+            )}
+            <Button variant="ghost" onClick={onExport}>
+              Export JSON
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <QuestionLibrary ref={libraryRef} questions={questions} onAdd={addFromLibrary} />
     </Page>
   );
 }
 
-function QuestionCard({
-  q,
-  index,
-  count,
-  onChange,
-  onMove,
-  onRemove,
-}: {
-  q: DraftQuestion;
-  index: number;
-  count: number;
-  onChange: (fn: (q: DraftQuestion) => DraftQuestion) => void;
-  onMove: (delta: number) => void;
-  onRemove: () => void;
-}) {
+/** A question in the side list, drawn as a small version of its game screen. */
+function Thumbnail({ q, index, selected, invalid, onSelect }: { q: DraftQuestion; index: number; selected: boolean; invalid: boolean; onSelect: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [selected]);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onSelect}
+      aria-current={selected ? 'true' : undefined}
+      className={`key w-full rounded-xl p-3 text-left [--side:#0d0a22] focus-visible:outline-2 focus-visible:outline-white ${selected ? 'bg-line outline-2 outline-violet-300' : 'bg-panel hover:bg-line'}`}
+    >
+      <span className="flex items-baseline gap-2 text-sm">
+        <span className="font-bold text-violet-200">{index + 1}</span>
+        <span className={`truncate ${q.text.trim() ? 'text-white' : 'text-slate-300'}`}><RichText text={q.text.trim() || 'New question'} /></span>
+      </span>
+      <span className="mt-2 grid grid-cols-2 gap-1" aria-hidden>
+        {q.options.map((_, i) => (
+          <span key={i} className={`h-2.5 rounded-sm ${ANSWER_STYLES[i]!.bg} ${i === q.correct ? '' : 'opacity-40'}`} />
+        ))}
+      </span>
+      {invalid && <span className="mt-2 block text-xs font-semibold text-rose-300">Needs fixing</span>}
+    </button>
+  );
+}
+
+/** A row of choices where exactly one is pressed in. */
+function Segmented<T extends string | number>({ label, name, value, options, onChange }: { label: string; name: string; value: T; options: { value: T; label: ReactNode }[]; onChange: (value: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap rounded-xl bg-ink/60 p-1">
+      {options.map((o) => (
+        <label
+          key={o.value}
+          className="cursor-pointer rounded-lg px-2 py-1.5 text-sm font-semibold text-slate-200 sm:px-3 hover:text-white has-checked:bg-violet-600 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-white"
+        >
+          <input type="radio" name={name} className="sr-only" checked={o.value === value} onChange={() => onChange(o.value)} />
+          {o.label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Edit one question on the same tiles the players will see. */
+function QuestionStage({ q, index, onChange }: { q: DraftQuestion; index: number; onChange: (fn: (q: DraftQuestion) => DraftQuestion) => void }) {
   const setKind = (kind: QuestionKind) =>
     onChange((x) => ({
       ...x,
@@ -286,80 +385,89 @@ function QuestionCard({
       options: kind === 'truefalse' ? [...TRUE_FALSE_OPTIONS] : x.kind === 'truefalse' ? ['', '', '', ''] : x.options,
       correct: kind === 'truefalse' ? Math.min(x.correct, 1) : x.correct,
     }));
+  // An imported quiz may use a time that isn't one of the usual choices.
+  const times = [...new Set([...SECONDS, q.seconds])].sort((a, b) => a - b);
 
   return (
-    <section className="rounded-2xl bg-panel p-5 ring-1 ring-line" aria-label={`Question ${index + 1}`}>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="mr-auto text-sm font-bold uppercase tracking-wider text-slate-400">Question {index + 1}</span>
-        <select
-          value={q.kind}
-          onChange={(e) => setKind(e.target.value as QuestionKind)}
-          className="rounded-lg bg-ink px-3 py-2 text-sm text-white ring-1 ring-line"
-          aria-label="Question type"
-        >
-          <option value="choice">Multiple choice</option>
-          <option value="truefalse">True or false</option>
-        </select>
-        <select
-          value={q.seconds}
-          onChange={(e) => onChange((x) => ({ ...x, seconds: Number(e.target.value) }))}
-          className="rounded-lg bg-ink px-3 py-2 text-sm text-white ring-1 ring-line"
-          aria-label="Time limit"
-        >
-          {SECONDS.map((s) => (
-            <option key={s} value={s}>
-              {s} seconds
-            </option>
-          ))}
-        </select>
-        <Button variant="ghost" className="px-2.5" onClick={() => onMove(-1)} disabled={index === 0} aria-label="Move up">
-          ↑
-        </Button>
-        <Button variant="ghost" className="px-2.5" onClick={() => onMove(1)} disabled={index === count - 1} aria-label="Move down">
-          ↓
-        </Button>
-        <Button variant="ghost" className="px-2.5 hover:text-rose-300" onClick={onRemove} disabled={count === 1} aria-label="Delete question">
-          Delete
-        </Button>
+    <section aria-label={`Question ${index + 1}`}>
+      <div className="slab p-4 md:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Segmented
+            label="Question type"
+            name={`kind-${q.key}`}
+            value={q.kind}
+            onChange={setKind}
+            options={[
+              { value: 'choice', label: 'Multiple choice' },
+              { value: 'truefalse', label: 'True or false' },
+            ]}
+          />
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-slate-200">Seconds</span>
+            <Segmented
+              label="Time limit in seconds"
+              name={`seconds-${q.key}`}
+              value={q.seconds}
+              onChange={(seconds) => onChange((x) => ({ ...x, seconds }))}
+              options={times.map((s) => ({ value: s, label: s }))}
+            />
+          </div>
+        </div>
+        <textarea
+          value={q.text}
+          maxLength={LIMITS.questionText}
+          onChange={(e) => {
+            const text = e.target.value;
+            onChange((x) => ({ ...x, text }));
+          }}
+          placeholder="Type your question"
+          rows={2}
+          aria-label="Question text"
+          className="mt-5 block min-h-28 w-full resize-none rounded-xl bg-transparent p-2 text-center text-2xl font-black leading-tight text-white outline-none field-sizing-content placeholder:text-violet-200/60 hover:bg-white/5 focus:bg-white/5 focus:ring-2 focus:ring-violet-300 md:text-4xl"
+        />
       </div>
 
-      <textarea
-        value={q.text}
-        maxLength={LIMITS.questionText}
-        onChange={(e) => onChange((x) => ({ ...x, text: e.target.value }))}
-        placeholder="Type your question"
-        rows={2}
-        className="w-full resize-y rounded-xl bg-ink px-4 py-3 text-lg text-white ring-1 ring-line outline-none focus:ring-2 focus:ring-violet-400"
-        aria-label="Question text"
-      />
-
-      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Answers; choose the correct one">
-        {q.options.map((opt, i) => {
+      <p className="mt-5 mb-3 text-sm text-slate-200">{q.kind === 'truefalse' ? 'Tick the correct answer.' : 'Type the answers and tick the correct one.'} Put commands between backticks, like `dd`, to show them as code.</p>
+      <div className="grid gap-4 sm:grid-cols-2" role="group" aria-label="Answers">
+        {q.options.map((option, i) => {
           const style = ANSWER_STYLES[i]!;
-          const isCorrect = q.correct === i;
+          const correct = q.correct === i;
           return (
-            <div key={i} className={`flex items-center gap-2 rounded-xl bg-ink p-2 ring-1 ${isCorrect ? 'ring-emerald-500' : 'ring-line'}`}>
-              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${style.bg} ${style.text}`}>
-                <Shape index={i} className="h-5 w-5" />
-              </span>
-              <input
-                value={opt}
+            <div
+              key={i}
+              className={`key relative flex min-h-24 items-center gap-3 rounded-2xl px-4 py-3 [--depth:8px] ${style.bg} ${style.text} ${correct ? 'outline-4 outline-white' : 'focus-within:outline-2 focus-within:outline-white/60'}`}
+            >
+              <Shape index={i} className="h-7 w-7 shrink-0" />
+              <textarea
+                value={option}
                 readOnly={q.kind === 'truefalse'}
                 maxLength={LIMITS.option}
-                onChange={(e) => onChange((x) => ({ ...x, options: x.options.map((o, j) => (j === i ? e.target.value : o)) }))}
+                rows={1}
+                onChange={(e) => {
+                  const text = e.target.value.replace(/\n/g, ' ');
+                  onChange((x) => ({ ...x, options: x.options.map((o, j) => (j === i ? text : o)) }));
+                }}
                 placeholder={`Answer ${style.letter}`}
-                className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-white outline-none"
                 aria-label={`Answer ${style.letter}`}
+                className="min-w-0 flex-1 resize-none bg-transparent py-1 text-xl font-bold outline-none field-sizing-content placeholder:text-current placeholder:opacity-75"
               />
-              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-slate-300 hover:bg-panel">
+              <label
+                title="Correct answer"
+                className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border-3 border-current has-checked:border-white has-checked:bg-white has-checked:text-emerald-700 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-white"
+              >
                 <input
                   type="radio"
                   name={`correct-${q.key}`}
-                  checked={isCorrect}
+                  className="sr-only"
+                  checked={correct}
                   onChange={() => onChange((x) => ({ ...x, correct: i }))}
-                  className="accent-emerald-500"
+                  aria-label={`Answer ${style.letter} is correct`}
                 />
-                Correct
+                {correct && (
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={4} aria-hidden>
+                    <path d="m5 12 5 5L20 7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
               </label>
               {q.kind === 'choice' && q.options.length > LIMITS.minOptions && (
                 <button
@@ -371,7 +479,7 @@ function QuestionCard({
                       correct: x.correct === i ? 0 : x.correct > i ? x.correct - 1 : x.correct,
                     }))
                   }
-                  className="shrink-0 rounded-lg px-2 py-1 text-slate-500 hover:bg-panel hover:text-rose-300"
+                  className="absolute -top-2.5 -right-2.5 grid h-7 w-7 place-items-center rounded-full bg-ink text-slate-200 ring-2 ring-line hover:bg-rose-600 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
                   aria-label={`Remove answer ${style.letter}`}
                 >
                   ×
@@ -380,12 +488,91 @@ function QuestionCard({
             </div>
           );
         })}
+        {q.kind === 'choice' && q.options.length < LIMITS.maxOptions && (
+          <button
+            type="button"
+            onClick={() => onChange((x) => ({ ...x, options: [...x.options, ''] }))}
+            className="mb-2 min-h-24 rounded-2xl border-2 border-dashed border-line font-semibold text-slate-200 hover:border-violet-300 hover:text-white"
+          >
+            Add answer
+          </button>
+        )}
       </div>
-      {q.kind === 'choice' && q.options.length < LIMITS.maxOptions && (
-        <Button variant="ghost" className="mt-2 text-sm" onClick={() => onChange((x) => ({ ...x, options: [...x.options, ''] }))}>
-          + Add answer
-        </Button>
-      )}
     </section>
+  );
+}
+
+/** Pick questions from the built-in quizzes. */
+function QuestionLibrary({ ref, questions, onAdd }: { ref: RefObject<HTMLDialogElement | null>; questions: DraftQuestion[]; onAdd: (added: Question[]) => void }) {
+  const [packId, setPackId] = useState(PACKS[0]!.id);
+  const pack = PACKS.find((p) => p.id === packId)!;
+  const used = new Set(questions.map((q) => q.text.trim()));
+  const unused = pack.quiz.questions.filter((q) => !used.has(q.text));
+  const space = LIMITS.maxQuestions - (questions.length === 1 && isBlank(questions[0]!) ? 0 : questions.length);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="library-title"
+      onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+      className="slab m-auto h-[min(44rem,90dvh)] w-[min(46rem,calc(100vw-2rem))] overflow-hidden text-slate-200 backdrop:bg-ink/80 backdrop:backdrop-blur-sm"
+    >
+      <div className="flex h-full flex-col">
+        <div className="p-5 pb-4">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h2 id="library-title" className="text-2xl font-black text-white">
+              Question library
+            </h2>
+            <Button onClick={() => ref.current?.close()}>Done</Button>
+          </div>
+          <select
+            value={packId}
+            onChange={(e) => setPackId(e.target.value)}
+            aria-label="Topic"
+            className="w-full rounded-xl border-2 border-line bg-ink px-3 py-3 text-lg font-semibold text-white outline-none focus:border-violet-300"
+          >
+            {PACK_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {PACKS.filter((p) => p.group === group).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.quiz.title}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+        <ul key={packId} className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-y border-line px-5">
+          {pack.quiz.questions.map((q) => (
+            <li key={q.text} className="flex items-center gap-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-white"><RichText text={q.text} /></p>
+                <p className="mt-1 flex items-center gap-2 text-sm">
+                  <span className={`grid h-5 w-5 place-items-center rounded ${ANSWER_STYLES[q.correct]!.bg} ${ANSWER_STYLES[q.correct]!.text}`}>
+                    <Shape index={q.correct} className="h-3 w-3" />
+                  </span>
+                  <RichText text={q.options[q.correct]!} />
+                </p>
+              </div>
+              {used.has(q.text) ? (
+                <span className="px-4 py-2.5 text-sm font-semibold text-emerald-300">Added</span>
+              ) : (
+                <Button variant="secondary" onClick={() => onAdd([q])} disabled={space < 1} aria-label={`Add: ${q.text}`}>
+                  Add
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center justify-between gap-4 p-5 pt-4">
+          <span className="text-sm">
+            {LIMITS.maxQuestions - space} of {LIMITS.maxQuestions} questions used
+          </span>
+          <Button variant="secondary" onClick={() => onAdd(unused)} disabled={unused.length === 0 || space < unused.length}>
+            {unused.length === 0 ? 'All added' : `Add all ${unused.length}`}
+          </Button>
+        </div>
+      </div>
+    </dialog>
   );
 }

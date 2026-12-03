@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ApiError, api } from '../api';
 import { type SavedQuiz, storage } from '../storage';
 import { hostQuiz } from './Home';
-import { Button, ErrorList, Link, Page } from './ui';
+import { Button, ErrorList, Link, Page, buttonClass } from './ui';
 
 export function MyQuizzes() {
   const [quizzes, setQuizzes] = useState<SavedQuiz[]>(() => storage.quizzes());
@@ -38,7 +38,7 @@ export function MyQuizzes() {
     <Page>
       <div className="mt-4 mb-6 flex items-center justify-between">
         <h1 className="text-3xl font-black text-white">My quizzes</h1>
-        <Link to="/create" className="rounded-xl bg-violet-500 px-4 py-2.5 font-semibold text-white hover:bg-violet-400">
+        <Link to="/create" className={buttonClass()}>
           New quiz
         </Link>
       </div>
@@ -49,16 +49,16 @@ export function MyQuizzes() {
         </div>
       )}
       {quizzes.length === 0 ? (
-        <div className="rounded-2xl bg-panel p-8 text-center ring-1 ring-line">
+        <div className="slab p-8 text-center">
           <p className="text-slate-300">No quizzes yet.</p>
           <Link to="/create" className="mt-3 inline-block text-violet-300 underline">
             Create your first quiz
           </Link>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-4">
           {quizzes.map((q) => (
-            <li key={q.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-panel p-4 ring-1 ring-line">
+            <li key={q.id} className="slab flex flex-wrap items-center gap-2 p-4">
               <div className="mr-auto min-w-0">
                 <p className="truncate font-bold text-white">{q.title || 'Untitled quiz'}</p>
                 {q.updatedAt > 0 && <p className="text-xs text-slate-400">Updated {new Date(q.updatedAt).toLocaleString()}</p>}
@@ -78,7 +78,7 @@ export function MyQuizzes() {
                   <Button onClick={() => run(q.id, () => hostQuiz({ quizId: q.id }))} disabled={busy === q.id}>
                     {busy === q.id ? 'Opening…' : 'Host'}
                   </Button>
-                  <Link to={`/edit/${q.id}`} className="rounded-xl px-4 py-2.5 font-semibold text-slate-200 ring-1 ring-line hover:bg-line">
+                  <Link to={`/edit/${q.id}`} className={buttonClass('secondary')}>
                     Edit
                   </Link>
                   <Button variant="ghost" onClick={() => setConfirming(q.id)} aria-label={`Delete ${q.title}`}>

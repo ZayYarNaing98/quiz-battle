@@ -1,5 +1,6 @@
 {
-  "name": "quiz-battle",
+  "name": "vim-quiz",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "workspaces": [

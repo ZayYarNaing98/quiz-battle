@@ -3,11 +3,15 @@ import { Home, JoinForm } from './components/Home';
 import { HostScreen } from './components/HostScreen';
 import { MyQuizzes } from './components/MyQuizzes';
 import { PlayerScreen } from './components/PlayerScreen';
+import { Practice } from './components/Practice';
 import { Link, Page } from './components/ui';
+import { PACKS } from './packs';
 import { parseRoute, usePathname } from './router';
 
 export function App() {
   const route = parseRoute(usePathname());
+  const practicePack = route.name === 'practice' ? PACKS.find((p) => p.id === route.packId) : undefined;
+  if (practicePack) return <Practice key={practicePack.id} pack={practicePack} />;
   switch (route.name) {
     case 'home':
       return <Home />;

@@ -18,4 +18,9 @@ describe('parseRoute', () => {
     expect(parseRoute('/edit/short').name).toBe('notFound');
     expect(parseRoute('/nope').name).toBe('notFound');
   });
+
+  it('routes practice by quiz ID', () => {
+    expect(parseRoute('/practice/vim-motions')).toEqual({ name: 'practice', packId: 'vim-motions' });
+    expect(parseRoute('/practice/')).toEqual({ name: 'notFound' });
+  });
 });

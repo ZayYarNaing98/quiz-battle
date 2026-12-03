@@ -1,3 +1,4 @@
+import { isBot } from './bots';
 import { type GameState, type Phase, type QuestionResult, isEligible, findPlayer, ranking, waitingOn } from './game';
 import type { QuestionKind } from './quiz';
 
@@ -23,6 +24,7 @@ export interface LeaderboardEntry {
   lastPoints: number;
   streak: number;
   connected: boolean;
+  bot: boolean;
 }
 
 interface CommonView {
@@ -39,7 +41,7 @@ interface CommonView {
 
 export interface HostView extends CommonView {
   role: 'host';
-  players: { id: string; name: string; connected: boolean }[];
+  players: { id: string; name: string; connected: boolean; bot: boolean }[];
   answeredCount: number;
   eligibleCount: number;
   distribution: number[] | null;
@@ -49,7 +51,9 @@ export interface HostView extends CommonView {
 export interface PlayerView extends CommonView {
   role: 'player';
   me: { id: string; name: string; score: number; rank: number; streak: number };
+  /** Everyone in the room, bots included. */
   playerCount: number;
+  botCount: number;
   canAnswer: boolean;
   myChoice: number | null;
   result: QuestionResult | null;
@@ -88,6 +92,7 @@ export function leaderboard(state: GameState): LeaderboardEntry[] {
     lastPoints: state.results[player.id]?.points ?? 0,
     streak: player.streak,
     connected: player.connected,
+    bot: isBot(player),
   }));
 }
 
@@ -111,7 +116,7 @@ export function hostView(state: GameState, pin: string, now: number): HostView {
     role: 'host',
     players: [...state.players]
       .sort((a, b) => a.joinOrder - b.joinOrder)
-      .map((p) => ({ id: p.id, name: p.name, connected: p.connected })),
+      .map((p) => ({ id: p.id, name: p.name, connected: p.connected, bot: isBot(p) })),
     answeredCount: Object.keys(state.answers).length,
     eligibleCount: eligible.length,
     distribution: showResults ? state.distribution : null,
@@ -130,6 +135,7 @@ export function playerView(state: GameState, playerId: string, pin: string, now:
     role: 'player',
     me: { id: player.id, name: player.name, score: player.score, rank: mine.rank, streak: player.streak },
     playerCount: state.players.length,
+    botCount: state.players.filter(isBot).length,
     canAnswer: waitingOn(state).some((p) => p.id === playerId),
     myChoice: state.answers[playerId]?.choice ?? null,
     result: showResults ? (state.results[playerId] ?? null) : null,

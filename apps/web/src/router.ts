@@ -7,6 +7,7 @@ export type Route =
   | { name: 'create' }
   | { name: 'edit'; id: string }
   | { name: 'quizzes' }
+  | { name: 'practice'; packId: string }
   | { name: 'notFound' };
 
 export function parseRoute(pathname: string): Route {
@@ -19,6 +20,8 @@ export function parseRoute(pathname: string): Route {
   if (m) return { name: 'host', pin: m[1]! };
   m = pathname.match(/^\/edit\/([2-9a-zA-Z]{10})\/?$/);
   if (m) return { name: 'edit', id: m[1]! };
+  m = pathname.match(/^\/practice\/([a-z-]+)\/?$/);
+  if (m) return { name: 'practice', packId: m[1]! };
   return { name: 'notFound' };
 }
 

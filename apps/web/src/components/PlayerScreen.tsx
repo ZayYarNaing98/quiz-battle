@@ -4,7 +4,9 @@ import { storage } from '../storage';
 import { useRoom } from '../useRoom';
 import { ANSWER_STYLES, Shape } from './answers';
 import { Countdown } from './Countdown';
-import { Button, ConnectionBanner, ErrorList, Link, Logo, ordinal } from './ui';
+import { LessonLink } from './Practice';
+import { RichText } from './RichText';
+import { BotTag, Button, ConnectionBanner, ErrorList, Link, Logo, ordinal } from './ui';
 
 export function PlayerScreen({ pin }: { pin: string }) {
   const [needsName, setNeedsName] = useState(() => !storage.seatToken(pin));
@@ -101,7 +103,7 @@ export function PlayerScreen({ pin }: { pin: string }) {
                 maxLength={LIMITS.nickname}
                 defaultValue={storage.nickname()}
                 autoComplete="nickname"
-                className="rounded-xl bg-panel px-4 py-3 text-lg text-white ring-1 ring-line outline-none focus:ring-2 focus:ring-violet-400"
+                className="well rounded-xl px-4 py-3 text-lg text-white outline-none focus:ring-2 focus:ring-violet-400"
               />
             </label>
             <Button type="submit" disabled={sending || room.state !== 'open'} className="py-3 text-lg">
@@ -139,7 +141,9 @@ function Stage({
         </p>
         <h1 className="mt-4 text-3xl font-black text-white">You're in!</h1>
         <p className="mt-2 text-slate-300">Look for your name on the big screen. The game starts soon.</p>
-        <p className="mt-6 text-sm text-slate-400">{view.playerCount} player{view.playerCount === 1 ? '' : 's'} joined</p>
+        <p className="mt-6 text-sm text-slate-400">{view.playerCount - view.botCount} player{view.playerCount - view.botCount === 1 ? '' : 's'}
+          {view.botCount > 0 && ` and ${view.botCount} bot${view.botCount === 1 ? '' : 's'}`} in the room
+        </p>
       </Centered>
     );
   }
@@ -155,7 +159,7 @@ function Stage({
             </p>
             <Countdown endsAt={q.endsAt} seconds={q.seconds} clockOffset={clockOffset} size={52} />
           </div>
-          <p className="text-lg font-semibold text-white">{q.text}</p>
+          <p className="text-lg font-semibold text-white"><RichText text={q.text} /></p>
           <div className={`grid flex-1 gap-3 ${q.options.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
             {q.options.map((text, i) => {
               const style = ANSWER_STYLES[i]!;
@@ -165,10 +169,10 @@ function Stage({
                   type="button"
                   disabled={pendingChoice !== null}
                   onClick={() => onAnswer(q.index, i)}
-                  className={`flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl p-3 text-center font-bold ${style.bg} ${style.text} transition active:scale-95 disabled:opacity-60`}
+                  className={`key flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl p-3 text-center font-bold [--depth:9px] ${style.bg} ${style.text} focus-visible:outline-4 focus-visible:outline-white disabled:opacity-60`}
                 >
-                  <Shape index={i} className="h-10 w-10" />
-                  <span className="break-words text-base leading-snug">{text}</span>
+                  <Shape index={i} className="h-12 w-12 drop-shadow-[0_4px_0_rgb(0_0_0/0.28)]" />
+                  <span className="max-w-full break-words text-lg leading-snug [&>code:only-child]:text-2xl"><RichText text={text} /></span>
                 </button>
               );
             })}
@@ -180,7 +184,7 @@ function Stage({
       <Centered>
         {chosen !== null ? (
           <>
-            <span className={`grid h-24 w-24 place-items-center rounded-3xl ${ANSWER_STYLES[chosen]!.bg} ${ANSWER_STYLES[chosen]!.text}`}>
+            <span className={`key pop-in grid h-24 w-24 place-items-center rounded-3xl [--depth:9px] ${ANSWER_STYLES[chosen]!.bg} ${ANSWER_STYLES[chosen]!.text}`}>
               <Shape index={chosen} className="h-12 w-12" />
             </span>
             <h1 className="mt-5 text-2xl font-bold text-white">Answer locked in</h1>
@@ -211,9 +215,10 @@ function Stage({
         )}
         {r && !r.correct && view.correct !== null && q && (
           <p className="mt-3 text-white/90">
-            The answer was <span className="font-bold">{q.options[view.correct]}</span>
+            The answer was <span className="font-bold"><RichText text={q.options[view.correct]!} /></span>
           </p>
         )}
+        {r && !r.correct && q && <LessonLink text={q.text} className="mt-3 text-white" />}
         <p className="mt-8 rounded-full bg-black/20 px-5 py-2 text-lg font-semibold text-white">
           {ordinal(view.me.rank)} of {view.playerCount} · {view.me.score.toLocaleString()} pts
         </p>
@@ -232,9 +237,12 @@ function Stage({
       <p className="mt-2 text-xl text-slate-200 tabular-nums">{view.me.score.toLocaleString()} points</p>
       <ol className="mt-8 w-full max-w-xs space-y-2 text-left">
         {view.podium.map((e) => (
-          <li key={e.id} className="flex justify-between rounded-xl bg-panel px-4 py-2 ring-1 ring-line">
-            <span className="truncate text-white">
-              {e.rank}. {e.name}
+          <li key={e.id} className="slab flex items-center justify-between gap-3 px-4 py-2">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-white">
+                {e.rank}. {e.name}
+              </span>
+              {e.bot && <BotTag />}
             </span>
             <span className="tabular-nums text-slate-300">{e.score.toLocaleString()}</span>
           </li>

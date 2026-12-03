@@ -1,3 +1,5 @@
+import { BOT_SKILLS, type BotSkill } from './bots';
+import { LIMITS } from './quiz';
 import type { HostView, PlayerView } from './view';
 
 /** Wire format: every message is JSON text `{ type, requestId?, payload }`. */
@@ -6,6 +8,8 @@ export type ClientMessage = { requestId?: string } & (
   | { type: 'host:start'; payload: Record<string, never> }
   | { type: 'host:advance'; payload: Record<string, never> }
   | { type: 'host:kick'; payload: { playerId: string } }
+  | { type: 'host:addBots'; payload: { count: number; skill: BotSkill } }
+  | { type: 'host:removeBots'; payload: Record<string, never> }
   | { type: 'host:restart'; payload: Record<string, never> }
   | { type: 'player:join'; payload: { name: string } }
   | { type: 'player:rejoin'; payload: { token: string } }
@@ -35,6 +39,9 @@ const TYPES: Record<ClientMessageType, (p: Record<string, unknown>) => boolean> 
   'host:start': () => true,
   'host:advance': () => true,
   'host:kick': (p) => typeof p.playerId === 'string' && p.playerId.length <= 64,
+  'host:addBots': (p) =>
+    Number.isInteger(p.count) && (p.count as number) >= 1 && (p.count as number) <= LIMITS.maxBots && BOT_SKILLS.includes(p.skill as BotSkill),
+  'host:removeBots': () => true,
   'host:restart': () => true,
   'player:join': (p) => typeof p.name === 'string' && p.name.length <= 200,
   'player:rejoin': (p) => typeof p.token === 'string' && p.token.length <= 128,

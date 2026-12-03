@@ -1,5 +1,6 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
+  // The project's first name. Renaming a deployed Worker creates a new one without its rooms.
   "name": "quiz-battle",
   "main": "src/index.ts",
   "compatibility_date": "2026-09-01",
