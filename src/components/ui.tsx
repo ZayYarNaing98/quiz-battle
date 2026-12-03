@@ -18,25 +18,34 @@ export function Link({ to, ...props }: { to: string } & Omit<ComponentProps<'a'>
 
 const REPO = 'https://github.com/ZayYarNaing98/vim-quiz';
 
-/** The same header as Vim TypeTutor, so the two sites feel like one. */
+/** The same menu as Vim TypeTutor, so people can move between the two sites. */
 export function Page({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="app-header">
         <div className="app-header-inner">
-          <Link to="/" className="brand">
+          <Link to="/" className="brand" aria-label="Vim Quiz">
             <span className="brand-badge" aria-hidden>
               Q
             </span>
-            Vim Quiz
+            <span className="brand-name">Vim Quiz</span>
           </Link>
           <nav className="main-nav">
             <a href={TUTOR_URL}>Lessons</a>
             <a href={`${TUTOR_URL}/typing`}>Typing</a>
+            <Link to="/" className="active">
+              Quiz
+            </Link>
+            <a href={`${TUTOR_URL}/progress`}>Progress</a>
           </nav>
         </div>
       </header>
-      <main>{children}</main>
+      <main>
+        <a href={TUTOR_URL} className="back-link">
+          ← Back to Vim TypeTutor
+        </a>
+        {children}
+      </main>
       <footer>
         <span>Vim Quiz is open source.</span>
         <a href={`${REPO}/blob/main/CONTRIBUTING.md`}>Suggest a question</a>
