@@ -1,0 +1,456 @@
+/* The colours and fonts of Vim TypeTutor's dark theme. */
+:root {
+  color-scheme: dark;
+  --bg: #2a303c;
+  --bg-header: #252a34;
+  --bg-editor: #191d24;
+  --bg-status: #2f3644;
+  --bg-line: #262c37;
+  --border: #1d2129;
+  --text: #c2d0ea;
+  --text-strong: #ffffff;
+  --text-muted: #8793ab;
+  --accent: #0ea5e9;
+  --on-accent: #00212f;
+  --teal: #1fb2a6;
+  --green: #36d399;
+  --yellow: #fbbd23;
+  --red: #f87272;
+  --mode-normal: #81aaff;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+a {
+  color: var(--accent);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+main {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
+}
+
+main > h1 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-sans);
+  font-size: clamp(1.9rem, 5vw, 2.8rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+}
+
+.intro {
+  max-width: 42rem;
+  margin: 0 0 2rem;
+}
+
+/* ---------- header and footer ---------- */
+
+.app-header {
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 920px;
+  min-height: 3.5rem;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 700;
+  color: var(--text-strong);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+}
+
+.main-nav a {
+  display: inline-block;
+  padding: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.main-nav a:last-child {
+  margin-right: -0.75rem;
+}
+
+.main-nav a:hover {
+  color: var(--text-strong);
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  width: 100%;
+  max-width: 920px;
+  margin: auto auto 0;
+  padding: 1.5rem;
+  font-size: 0.85rem;
+}
+
+footer span {
+  margin-right: auto;
+}
+
+footer a {
+  color: inherit;
+}
+
+/* ---------- Vim window ---------- */
+
+.vim-window {
+  overflow: hidden;
+  background: var(--bg-editor);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.25);
+}
+
+.vim-buffer {
+  counter-reset: line;
+  padding-top: 0.75rem;
+}
+
+.vim-line {
+  display: flex;
+  min-height: 1.8em;
+  padding-right: 1rem;
+  line-height: 1.8;
+}
+
+.vim-line::before {
+  counter-increment: line;
+  content: counter(line) / "";
+  flex: 0 0 3.5ch;
+  margin-right: 1.5ch;
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.vim-line > * {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vim-line.indent > * {
+  padding-left: 2ch;
+}
+
+.vim-line h1,
+.vim-line h2 {
+  margin: 0;
+  font: inherit;
+}
+
+/* The cursor line: the focused answer or quiz. */
+.vim-line:has(.entry:hover:not(:disabled)),
+.vim-line:has(.entry:focus) {
+  background: var(--bg-line);
+}
+
+.vim-line:has(.entry:focus)::before {
+  color: var(--yellow);
+}
+
+.entry {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 2ch;
+  padding: 0.35rem 0 0.35rem 2ch;
+  border: none;
+  background: none;
+  text-align: left;
+  text-decoration: none;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.vim-line:has(.entry)::before {
+  padding-top: 0.35rem;
+}
+
+.entry.quiz {
+  flex-wrap: nowrap;
+}
+
+.entry.quiz .comment {
+  flex: none;
+}
+
+.entry:focus-visible {
+  outline: none;
+}
+
+/* Vim's block cursor. */
+.entry:focus::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.65rem;
+  width: 1ch;
+  height: 1.25em;
+  background: var(--mode-normal);
+}
+
+.entry:disabled {
+  color: var(--text);
+  cursor: default;
+}
+
+.question {
+  font-weight: 700 !important;
+  color: var(--text-strong);
+}
+
+.vim-buffer .question {
+  font-size: 1.2rem;
+  line-height: 1.5;
+}
+
+.directory {
+  font-weight: 700 !important;
+  color: var(--teal);
+}
+
+.comment {
+  color: var(--text-muted);
+}
+
+.checkbox {
+  color: var(--text-muted);
+}
+
+.correct,
+.correct:disabled,
+.correct .checkbox {
+  color: var(--green);
+}
+
+.missed:disabled,
+.missed .checkbox {
+  color: var(--red);
+}
+
+code {
+  font-family: inherit;
+  font-weight: 700;
+  color: var(--yellow);
+  white-space: pre-wrap;
+}
+
+.vim-tildes {
+  padding: 0 0 0.5rem 2.5ch;
+  line-height: 1.8;
+  white-space: pre;
+  color: var(--mode-normal);
+}
+
+.vim-status {
+  display: flex;
+  align-items: stretch;
+  background: var(--bg-status);
+  font-size: 0.875rem;
+}
+
+.vim-status span {
+  padding: 0.15rem 0.75rem;
+}
+
+.vim-status .vim-mode {
+  background: var(--mode-normal);
+  color: #000000;
+  font-weight: 700;
+}
+
+.vim-file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vim-message {
+  min-height: 2.6rem;
+  padding: 0.45rem 0.75rem;
+}
+
+.ok-msg {
+  color: var(--green);
+  font-weight: 700;
+}
+
+/* Vim's ErrorMsg. */
+.error-msg {
+  background: var(--red);
+  color: #000000;
+}
+
+.vim-message .error-msg {
+  margin-right: 1ch;
+  padding: 0 0.5ch;
+}
+
+.vim-line h1.error-msg {
+  flex: none;
+  align-self: flex-start;
+  padding: 0 0.5ch;
+}
+
+.key-help {
+  font-size: 0.875rem;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.9em;
+  margin-left: 0.5ch;
+  padding: 0 0.45em;
+  border: 1px solid rgba(194, 208, 234, 0.2);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: #334155;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.9em;
+  text-align: center;
+}
+
+kbd:first-child {
+  margin-left: 0;
+}
+
+.review {
+  margin-top: 2rem;
+}
+
+/* ---------- buttons ---------- */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.btn {
+  padding: 0.55rem 1.2rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--bg-editor);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: var(--accent);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.1);
+}
+
+/* Phones have no j, k or Enter to press. */
+@media (hover: none) and (pointer: coarse) {
+  .key-help {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  main {
+    padding: 1.25rem 0.75rem 2rem;
+  }
+
+  .app-header-inner,
+  footer {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .vim-line::before {
+    flex-basis: 2.5ch;
+    margin-right: 1ch;
+  }
+
+  .entry {
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+  }
+
+  .vim-line:has(.entry)::before {
+    padding-top: 0.6rem;
+  }
+
+  .entry:focus::before {
+    top: 0.9rem;
+  }
+}
